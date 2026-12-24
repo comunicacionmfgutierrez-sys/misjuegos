@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vinos con Artemis 🐾🍷</title>
+  <!-- Favicon pixel art: Artemis tabby point clarito + copa de vino -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' rx='3' fill='%231b1021'/%3E%3Crect x='2' y='2' width='2' height='3' fill='%23b5ada6'/%3E%3Crect x='7' y='2' width='2' height='3' fill='%23b5ada6'/%3E%3Crect x='2' y='4' width='7' height='6' fill='%23f8f4ed'/%3E%3Crect x='4' y='4' width='1' height='2' fill='%23a69d95'/%3E%3Crect x='6' y='4' width='1' height='2' fill='%23a69d95'/%3E%3Crect x='3' y='6' width='1' height='1' fill='%2368d8ff'/%3E%3Crect x='7' y='6' width='1' height='1' fill='%2368d8ff'/%3E%3Crect x='5' y='7' width='1' height='1' fill='%23dfb0b0'/%3E%3Crect x='2' y='10' width='7' height='4' fill='%23f8f4ed'/%3E%3Crect x='3' y='12' width='1' height='2' fill='%23b5ada6'/%3E%3Crect x='7' y='12' width='1' height='2' fill='%23b5ada6'/%3E%3Crect x='11' y='5' width='3' height='4' fill='%23e8f6ff'/%3E%3Crect x='11' y='7' width='3' height='2' fill='%23b51f49'/%3E%3Crect x='12' y='9' width='1' height='4' fill='%23e8f6ff'/%3E%3Crect x='11' y='13' width='3' height='1' fill='%23e8f6ff'/%3E%3C/svg%3E" />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #160c1a;
+      --panel: #25152c;
+      --border: #f0d8a8;
+      --accent: #d93860;
+      --gold: #f6c453;
+      --ok: #5be07b;
+      --bad: #ff5b6e;
+      --text: #fff7e6;
+      --muted: #c9b2c4;
+    }
+
+    * { box-sizing: border-box; user-select: none; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 20% 10%, #3a1936 0%, transparent 45%),
+        radial-gradient(circle at 80% 90%, #2a1428 0%, transparent 45%),
+        var(--bg);
+      color: var(--text);
+      font-family: 'Press Start 2P', monospace;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .game-shell {
+      width: 100%;
+      max-width: 760px;
+      background: var(--panel);
+      border: 4px solid var(--border);
+      box-shadow: 0 0 0 4px #120814, 0 18px 40px rgba(0,0,0,0.65);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .scanlines::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0,0,0,0.16) 0px,
+        rgba(0,0,0,0.16) 2px,
+        transparent 2px,
+        transparent 4px
+      );
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      background: #140a17;
+      border-bottom: 3px solid var(--border);
+      font-size: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand-mini {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--gold);
+    }
+
+    .hud-stats {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .hud-stats span { color: var(--text); }
+    .hud-stats .val { color: var(--gold); }
+
+    .toggles { display: flex; gap: 6px; }
+
+    .tiny-btn {
+      font-family: inherit;
+      font-size: 8px;
+      padding: 5px 8px;
+      background: #2f1a36;
+      color: var(--text);
+      border: 2px solid var(--border);
+      cursor: pointer;
+    }
+    .tiny-btn:hover { background: #462750; }
+    .tiny-btn.off { opacity: 0.55; }
+
+    .screen { display: none; padding: 18px; }
+    .screen.active { display: block; }
+
+    .title-screen { text-align: center; padding: 34px 20px; }
+
+    .logo-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      background: #140a17;
+      border: 4px solid var(--gold);
+      box-shadow: 0 6px 0 #0a040c;
+      margin-bottom: 20px;
+    }
+
+    .logo-svg {
+      width: 120px;
+      height: 120px;
+      image-rendering: pixelated;
+    }
+
+    h1 {
+      font-size: 24px;
+      line-height: 1.4;
+      color: var(--gold);
+      text-shadow: 3px 3px 0 #6e102b;
+      margin: 0 0 12px;
+    }
+
+    .subtitle {
+      font-size: 10px;
+      line-height: 1.8;
+      color: var(--muted);
+      max-width: 520px;
+      margin: 0 auto 26px;
+    }
+
+    .btn-primary {
+      font-family: inherit;
+      font-size: 13px;
+      padding: 14px 26px;
+      background: var(--accent);
+      color: #fff;
+      border: 3px solid var(--border);
+      box-shadow: 0 5px 0 #6e102b;
+      cursor: pointer;
+      transition: transform 0.08s;
+    }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-primary:active { transform: translateY(3px); box-shadow: 0 2px 0 #6e102b; }
+
+    .stage-box {
+      border: 3px solid var(--border);
+      background: #1b0e1e;
+      margin-bottom: 14px;
+      position: relative;
+    }
+
+    canvas#scene {
+      width: 100%;
+      height: auto;
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    .wine-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(20, 10, 23, 0.88);
+      border: 2px solid var(--gold);
+      padding: 6px 10px;
+      font-size: 9px;
+      color: var(--gold);
+    }
+
+    .dialogue-box {
+      background: #140a17;
+      border: 3px solid var(--border);
+      padding: 14px 16px;
+      min-height: 92px;
+      margin-bottom: 14px;
+      position: relative;
+    }
+
+    .speaker {
+      position: absolute;
+      top: -11px;
+      left: 14px;
+      background: var(--accent);
+      color: #fff;
+      border: 2px solid var(--border);
+      padding: 3px 8px;
+      font-size: 9px;
+    }
+
+    .dialogue-text {
+      font-size: 11px;
+      line-height: 1.75;
+      color: var(--text);
+      margin-top: 6px;
+      min-height: 54px;
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 600px) {
+      .options-grid { grid-template-columns: 1fr; }
+      h1 { font-size: 18px; }
+    }
+
+    .opt-btn {
+      font-family: inherit;
+      font-size: 10px;
+      line-height: 1.5;
+      padding: 14px 10px;
+      background: #331c3d;
+      color: var(--text);
+      border: 3px solid var(--border);
+      box-shadow: 0 4px 0 #140a17;
+      cursor: pointer;
+      transition: transform 0.08s, background 0.1s;
+    }
+    .opt-btn:hover:not(:disabled) { background: #4a2958; }
+    .opt-btn:active:not(:disabled) { transform: translateY(2px); }
+    .opt-btn:disabled { cursor: default; }
+    .opt-btn.correct { background: #1c5c30; border-color: var(--ok); color: #eaffef; }
+    .opt-btn.wrong { background: #6b1b2b; border-color: var(--bad); color: #ffe8eb; }
+
+    .next-row {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 12px;
+      min-height: 38px;
+    }
+
+    .btn-next {
+      font-family: inherit;
+      font-size: 10px;
+      padding: 10px 18px;
+      background: var(--gold);
+      color: #1b0e1e;
+      border: 3px solid #fff;
+      cursor: pointer;
+    }
+    .btn-next:hover { filter: brightness(1.08); }
+
+    .end-screen { text-align: center; padding: 28px 18px; }
+
+    .rank-badge {
+      display: inline-block;
+      padding: 10px 16px;
+      background: #140a17;
+      border: 3px solid var(--gold);
+      color: var(--gold);
+      font-size: 12px;
+      margin: 14px 0 18px;
+    }
+
+    .end-score { font-size: 15px; margin-bottom: 10px; color: var(--ok); }
+
+    .end-msg {
+      font-size: 10px;
+      line-height: 1.8;
+      color: var(--muted);
+      max-width: 520px;
+      margin: 0 auto 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell scanlines" id="shell">
+    <div class="top-bar">
+      <div class="brand-mini">
+        <!-- Logo mini tabby point clarito + copa -->
+        <svg width="24" height="24" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+          <rect width="16" height="16" rx="2" fill="#25152c"/>
+          <rect x="2" y="2" width="2" height="3" fill="#b5ada6"/>
+          <rect x="7" y="2" width="2" height="3" fill="#b5ada6"/>
+          <rect x="2" y="4" width="7" height="6" fill="#f8f4ed"/>
+          <rect x="4" y="4" width="1" height="2" fill="#a69d95"/>
+          <rect x="6" y="4" width="1" height="2" fill="#a69d95"/>
+          <rect x="3" y="6" width="1" height="1" fill="#68d8ff"/>
+          <rect x="7" y="6" width="1" height="1" fill="#68d8ff"/>
+          <rect x="5" y="7" width="1" height="1" fill="#dfb0b0"/>
+          <rect x="2" y="10" width="7" height="4" fill="#f8f4ed"/>
+          <rect x="3" y="12" width="1" height="2" fill="#b5ada6"/>
+          <rect x="7" y="12" width="1" height="2" fill="#b5ada6"/>
+          <rect x="11" y="5" width="3" height="4" fill="#e8f6ff"/>
+          <rect x="11" y="7" width="3" height="2" fill="#b51f49"/>
+          <rect x="12" y="9" width="1" height="4" fill="#e8f6ff"/>
+          <rect x="11" y="13" width="3" height="1" fill="#e8f6ff"/>
+        </svg>
+        <span>VINOS CON ARTEMIS</span>
+      </div>
+      <div class="hud-stats" id="hudStats" style="display:none;">
+        <div>RONDA <span class="val" id="roundVal">1/15</span></div>
+        <div>PTS <span class="val" id="scoreVal">0</span></div>
+        <div>RACHA <span class="val" id="streakVal">0</span></div>
+      </div>
+      <div class="toggles">
+        <button class="tiny-btn" id="btnSound">SFX: ON</button>
+        <button class="tiny-btn" id="btnCrt">CRT: ON</button>
+      </div>
+    </div>
+
+    <section class="screen active title-screen" id="startScreen">
+      <div class="logo-wrap">
+        <!-- Logo principal tabby point clarito + copa -->
+        <svg class="logo-svg" viewBox="0 0 32 32" shape-rendering="crispEdges" role="img" aria-label="Logo de Vinos con Artemis">
+          <rect width="32" height="32" fill="#1b0e1e"/>
+          <rect x="4" y="4" width="2" height="2" fill="#f6c453"/>
+          <rect x="26" y="5" width="2" height="2" fill="#f6c453"/>
+          <!-- Orejas tabby point clarito -->
+          <rect x="5" y="7" width="3" height="4" fill="#b5ada6"/>
+          <rect x="6" y="8" width="1" height="1" fill="#9a9189"/>
+          <rect x="6" y="9" width="1" height="2" fill="#e8c3c2"/>
+          <rect x="13" y="7" width="3" height="4" fill="#b5ada6"/>
+          <rect x="14" y="8" width="1" height="1" fill="#9a9189"/>
+          <rect x="14" y="9" width="1" height="2" fill="#e8c3c2"/>
+          <!-- Cabeza crema bien clara con rayitas suaves -->
+          <rect x="5" y="11" width="11" height="9" fill="#f8f4ed"/>
+          <rect x="7" y="11" width="1" height="2" fill="#b5ada6"/>
+          <rect x="10" y="11" width="1" height="3" fill="#a69d95"/>
+          <rect x="13" y="11" width="1" height="2" fill="#b5ada6"/>
+          <!-- Ojos celestes -->
+          <rect x="7" y="14" width="2" height="2" fill="#68d8ff"/>
+          <rect x="8" y="14" width="1" height="1" fill="#1b263b"/>
+          <rect x="12" y="14" width="2" height="2" fill="#68d8ff"/>
+          <rect x="13" y="14" width="1" height="1" fill="#1b263b"/>
+          <!-- Nariz y bigotes -->
+          <rect x="10" y="16" width="2" height="1" fill="#dfb0b0"/>
+          <rect x="10" y="17" width="1" height="1" fill="#9a9189"/>
+          <rect x="3" y="16" width="2" height="1" fill="#ede7dd"/>
+          <rect x="16" y="16" width="2" height="1" fill="#ede7dd"/>
+          <!-- Cuerpo crema y patas rayadas suaves -->
+          <rect x="6" y="20" width="9" height="8" fill="#f8f4ed"/>
+          <rect x="6" y="24" width="3" height="1" fill="#c9c1ba"/>
+          <rect x="6" y="26" width="3" height="2" fill="#b5ada6"/>
+          <rect x="12" y="24" width="3" height="1" fill="#c9c1ba"/>
+          <rect x="12" y="26" width="3" height="2" fill="#b5ada6"/>
+          <!-- Moño sommelier -->
+          <rect x="8" y="20" width="5" height="2" fill="#d93860"/>
+          <rect x="10" y="20" width="1" height="2" fill="#f6c453"/>
+          <!-- Barra -->
+          <rect x="0" y="28" width="32" height="4" fill="#522b1e"/>
+          <rect x="0" y="28" width="32" height="1" fill="#824b35"/>
+          <!-- Copa -->
+          <rect x="21" y="11" width="6" height="8" fill="#e6f7ff"/>
+          <rect x="22" y="11" width="4" height="7" fill="#1b0e1e"/>
+          <rect x="22" y="14" width="4" height="4" fill="#b51f49"/>
+          <rect x="22" y="14" width="2" height="1" fill="#eb4b78"/>
+          <rect x="22" y="19" width="4" height="1" fill="#e6f7ff"/>
+          <rect x="23" y="20" width="2" height="6" fill="#e6f7ff"/>
+          <rect x="21" y="26" width="6" height="2" fill="#e6f7ff"/>
+        </svg>
+      </div>
+      <h1>VINOS CON<br>ARTEMIS</h1>
+      <p class="subtitle">
+        15 vinos, un gato sommelier tabby point y cero paciencia para el vino picado.
+        Leé la reseña de Artemis y adiviná qué copa está tomando.
+      </p>
+      <button class="btn-primary" id="btnStart">▶ COMENZAR CATA</button>
+    </section>
+
+    <section class="screen" id="playScreen">
+      <div class="stage-box">
+        <canvas id="scene" width="360" height="160"></canvas>
+        <div class="wine-badge" id="wineTypeBadge">TINTO</div>
+      </div>
+
+      <div class="dialogue-box">
+        <div class="speaker">ARTEMIS</div>
+        <div class="dialogue-text" id="dialogueText"></div>
+      </div>
+
+      <div class="options-grid" id="optionsGrid"></div>
+
+      <div class="next-row">
+        <button class="btn-next" id="btnNext" style="display:none;">SIGUIENTE COPA ▶</button>
+      </div>
+    </section>
+
+    <section class="screen end-screen" id="endScreen">
+      <div class="logo-wrap" style="margin-bottom:14px;">
+        <svg class="logo-svg" style="width:92px;height:92px;" viewBox="0 0 32 32" shape-rendering="crispEdges">
+          <rect width="32" height="32" fill="#1b0e1e"/>
+          <rect x="5" y="7" width="3" height="4" fill="#b5ada6"/>
+          <rect x="13" y="7" width="3" height="4" fill="#b5ada6"/>
+          <rect x="5" y="11" width="11" height="9" fill="#f8f4ed"/>
+          <rect x="7" y="11" width="1" height="2" fill="#b5ada6"/>
+          <rect x="10" y="11" width="1" height="3" fill="#a69d95"/>
+          <rect x="13" y="11" width="1" height="2" fill="#b5ada6"/>
+          <rect x="7" y="14" width="2" height="2" fill="#68d8ff"/>
+          <rect x="12" y="14" width="2" height="2" fill="#68d8ff"/>
+          <rect x="10" y="16" width="2" height="1" fill="#dfb0b0"/>
+          <rect x="6" y="20" width="9" height="8" fill="#f8f4ed"/>
+          <rect x="8" y="20" width="5" height="2" fill="#d93860"/>
+          <rect x="21" y="11" width="6" height="8" fill="#e6f7ff"/>
+          <rect x="22" y="14" width="4" height="4" fill="#f6c453"/>
+          <rect x="23" y="20" width="2" height="6" fill="#e6f7ff"/>
+          <rect x="21" y="26" width="6" height="2" fill="#e6f7ff"/>
+        </svg>
+      </div>
+      <h2>FIN DE LA CATA</h2>
+      <div class="end-score" id="finalScore">0 / 15 ACIERTOS</div>
+      <div class="rank-badge" id="finalRank">RANGO</div>
+      <p class="end-msg" id="finalMsg"></p>
+      <button class="btn-primary" id="btnRestart">↺ VOLVER A SERVIR</button>
+    </section>
+  </div>
+
+  <script>
+    const WINES = [
+      {
+        name: "Malbec", type: "TINTO", color: "#6b1031", highlight: "#c9386b", bubbles: false,
+        review: "Mmm... huele a ciruelas maduras, violetas y un toque de vainilla por la barrica. Taninos suaves como mi pelaje. ¡Un clásico argentino!",
+        options: ["Malbec", "Cabernet Sauvignon", "Torrontés"],
+        okMsg: "¡Miau! Correcto. Con un buen asado va como piña.",
+        badMsg: "Blep... era Malbec. ¡Más respeto por nuestro clásico!"
+      },
+      {
+        name: "Torrontés", type: "BLANCO", color: "#e8e382", highlight: "#fffbd1", bubbles: false,
+        review: "¡Uy, qué perfume! Jazmín, azahar y durazno blanco en la nariz, pero en boca es seco y súper fresco. Puro aroma salteño.",
+        options: ["Chardonnay", "Torrontés", "Merlot"],
+        okMsg: "¡Purrfecto! Inconfundible el perfume del Torrontés.",
+        badMsg: "No, humano. Era Torrontés. ¡A entrenar esa nariz!"
+      },
+      {
+        name: "Cabernet Sauvignon", type: "TINTO", color: "#4a0c1e", highlight: "#9c2444", bubbles: false,
+        review: "Este tiene carácter. Notas de pimiento verde, cassis, pimienta negra y taninos firmes que te agarran el paladar.",
+        options: ["Pinot Noir", "Cabernet Sauvignon", "Sauvignon Blanc"],
+        okMsg: "¡Excelente! El rey de los tintos con estructura.",
+        badMsg: "Miau... era Cabernet Sauvignon. Te faltó sentir el pimiento."
+      },
+      {
+        name: "Pinot Noir", type: "TINTO", color: "#9e2d43", highlight: "#e8647c", bubbles: false,
+        review: "Color rubí clarito, casi transparente. Frutillas, cerezas frescas, tierra húmeda y una acidez delicada. Elegancia total.",
+        options: ["Bonarda", "Syrah", "Pinot Noir"],
+        okMsg: "¡Bravísimo! Sutil, sedoso y exquisito.",
+        badMsg: "Incorrecto... era Pinot Noir. Fijate qué clarito estaba en la copa."
+      },
+      {
+        name: "Bonarda", type: "TINTO", color: "#520d36", highlight: "#a63074", bubbles: false,
+        review: "Violeta bien intenso. Explosión de frutos negros como moras y frambuesas, jugoso, amable y muy fácil de tomar.",
+        options: ["Bonarda", "Tannat", "Riesling"],
+        okMsg: "¡Así se hace! Un tapado argentino que nunca falla.",
+        badMsg: "Blep. Era Bonarda, tan amable que ni muerde."
+      },
+      {
+        name: "Chardonnay", type: "BLANCO", color: "#e6c75c", highlight: "#fff2b3", bubbles: false,
+        review: "Cuerpo untuoso, casi mantecoso. Siento manzana verde, ananá, un toque de tostado y vainilla. Muy cremoso en boca.",
+        options: ["Sauvignon Blanc", "Chardonnay", "Rosado"],
+        okMsg: "¡Impecable! La barrica le da ese toque mantecoso.",
+        badMsg: "Nop, era Chardonnay. Me decepcionás un poquito."
+      },
+      {
+        name: "Merlot", type: "TINTO", color: "#7a1b34", highlight: "#d1476b", bubbles: false,
+        review: "Redondo, aterciopelado y gentil. Notas de ciruela roja, cacao y especias dulces. Ideal si no querés algo muy agresivo.",
+        options: ["Merlot", "Tannat", "Cabernet Franc"],
+        okMsg: "¡Bien ahí! Suavecito como ronroneo de siesta.",
+        badMsg: "Erraste, era Merlot. Más suave imposible."
+      },
+      {
+        name: "Sauvignon Blanc", type: "BLANCO", color: "#d9ed92", highlight: "#f7ffd9", bubbles: false,
+        review: "¡Fresco y eléctrico! Acidez bien alta, notas de pomelo rosado, maracuyá y pasto recién cortado. Te despierta al instante.",
+        options: ["Riesling", "Chardonnay", "Sauvignon Blanc"],
+        okMsg: "¡Exacto! Puro cítrico y frescura.",
+        badMsg: "Blep... era Sauvignon Blanc. Ese aroma a pomelo no miente."
+      },
+      {
+        name: "Syrah", type: "TINTO", color: "#430f2b", highlight: "#963466", bubbles: false,
+        review: "Picantito y seductor. Moras, aceituna negra, pimienta recién molida y un fondo ahumado. ¡Qué buen cuerpo!",
+        options: ["Syrah", "Pinot Noir", "Malbec"],
+        okMsg: "¡Miau! Acertaste. Especiado y poderoso.",
+        badMsg: "No, era Syrah. ¿No sentiste la pimienta negra?"
+      },
+      {
+        name: "Cabernet Franc", type: "TINTO", color: "#69142b", highlight: "#bf3b5f", bubbles: false,
+        review: "Muy aromático y moderno. Frutos rojos crujientes, grafito, hierbas frescas como tomillo y un dejo de morrón asado.",
+        options: ["Merlot", "Cabernet Franc", "Tempranillo"],
+        okMsg: "¡Crack! El favorito de los sommeliers felinos.",
+        badMsg: "Blep... era Cabernet Franc. Puro rock mendocino."
+      },
+      {
+        name: "Tannat", type: "TINTO", color: "#2e0818", highlight: "#751c41", bubbles: false,
+        review: "¡Potencia pura! Color casi negro, frutos negros concentrados, cuero y taninos bien marcados que piden carne a la parrilla.",
+        options: ["Tannat", "Pinot Noir", "Bonarda"],
+        okMsg: "¡Eso! Bien robusto y con personalidad.",
+        badMsg: "Incorrecto, era Tannat. ¡Más oscuro que mi humor sin atún!"
+      },
+      {
+        name: "Tempranillo", type: "TINTO", color: "#801e2b", highlight: "#d44c5e", bubbles: false,
+        review: "Clásico español con notas de cereza, higo seco, cuero suave y tabaco. Equilibrado, elegante y muy versátil.",
+        options: ["Tempranillo", "Syrah", "Sauvignon Blanc"],
+        okMsg: "¡Olé! Perfecto para acompañar unas tapas.",
+        badMsg: "No era ese, era Tempranillo. ¡A estudiar bodegas!"
+      },
+      {
+        name: "Riesling", type: "BLANCO", color: "#e8e6a7", highlight: "#ffffe0", bubbles: false,
+        review: "Acidez vibrante con aromas a lima, durazno, miel y un curioso toque mineral que recuerda a piedra mojada.",
+        options: ["Chardonnay", "Riesling", "Malbec"],
+        okMsg: "¡Sobresaliente! Un blanco aromático con historia.",
+        badMsg: "Blep... era Riesling. Ese toque mineral era la pista."
+      },
+      {
+        name: "Rosado", type: "ROSADO", color: "#f28da8", highlight: "#ffd1dd", bubbles: false,
+        review: "Color piel de cebolla brillante. Notas frescas de frutilla, sandía y flores blancas. Súper liviano para la tarde.",
+        options: ["Rosado", "Torrontés", "Tannat"],
+        okMsg: "¡Genial! Ideal para tomar bien frío al sol.",
+        badMsg: "Miau... mirá el color de la copa, ¡era Rosado!"
+      },
+      {
+        name: "Espumante Extra Brut", type: "ESPUMANTE", color: "#f0e39e", highlight: "#fffce3", bubbles: true,
+        review: "¡Mirá esas burbujitas finas! Notas de pan tostado, manzana verde y cítricos. Fresco, elegante y listo para brindar.",
+        options: ["Espumante Extra Brut", "Cabernet Sauvignon", "Merlot"],
+        okMsg: "¡Chin chin! Cerramos la cata a lo grande.",
+        badMsg: "Blep indignado... ¡estaba lleno de burbujas! Era Extra Brut."
+      }
+    ];
+
+    let deck = [];
+    let currentIndex = 0;
+    let score = 0;
+    let streak = 0;
+    let answered = false;
+    let soundOn = true;
+    let crtOn = true;
+    let mood = "sniff";
+    let typingTimer = null;
+    let audioCtx = null;
+    let animTime = 0;
+
+    const shell = document.getElementById("shell");
+    const startScreen = document.getElementById("startScreen");
+    const playScreen = document.getElementById("playScreen");
+    const endScreen = document.getElementById("endScreen");
+    const hudStats = document.getElementById("hudStats");
+    const roundVal = document.getElementById("roundVal");
+    const scoreVal = document.getElementById("scoreVal");
+    const streakVal = document.getElementById("streakVal");
+    const wineTypeBadge = document.getElementById("wineTypeBadge");
+    const dialogueText = document.getElementById("dialogueText");
+    const optionsGrid = document.getElementById("optionsGrid");
+    const btnNext = document.getElementById("btnNext");
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    function beep(freq, dur = 0.08, type = "square", vol = 0.05) {
+      if (!soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.value = vol;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    function playCorrect() {
+      beep(523, 0.09); setTimeout(() => beep(659, 0.09), 90); setTimeout(() => beep(784, 0.16), 180);
+    }
+    function playWrong() {
+      beep(240, 0.14, "sawtooth"); setTimeout(() => beep(180, 0.22, "sawtooth"), 130);
+    }
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function typeText(text) {
+      clearInterval(typingTimer);
+      dialogueText.textContent = "";
+      let i = 0;
+      typingTimer = setInterval(() => {
+        dialogueText.textContent += text[i];
+        if (i % 3 === 0) beep(420 + Math.random() * 80, 0.02, "square", 0.015);
+        i++;
+        if (i >= text.length) clearInterval(typingTimer);
+      }, 22);
+    }
+
+    function showScreen(screen) {
+      [startScreen, playScreen, endScreen].forEach(s => s.classList.remove("active"));
+      screen.classList.add("active");
+    }
+
+    function startGame() {
+      deck = shuffle(WINES);
+      currentIndex = 0;
+      score = 0;
+      streak = 0;
+      hudStats.style.display = "flex";
+      showScreen(playScreen);
+      loadRound();
+    }
+
+    function loadRound() {
+      answered = false;
+      mood = "sniff";
+      btnNext.style.display = "none";
+      const wine = deck[currentIndex];
+      roundVal.textContent = `${currentIndex + 1}/${deck.length}`;
+      scoreVal.textContent = score;
+      streakVal.textContent = streak;
+      wineTypeBadge.textContent = wine.type;
+      typeText(wine.review);
+
+      optionsGrid.innerHTML = "";
+      shuffle(wine.options).forEach(opt => {
+        const btn = document.createElement("button");
+        btn.className = "opt-btn";
+        btn.textContent = opt;
+        btn.onclick = () => selectOption(btn, opt, wine);
+        optionsGrid.appendChild(btn);
+      });
+    }
+
+    function selectOption(clickedBtn, chosen, wine) {
+      if (answered) return;
+      answered = true;
+      const buttons = [...optionsGrid.querySelectorAll(".opt-btn")];
+      buttons.forEach(b => b.disabled = true);
+
+      if (chosen === wine.name) {
+        score++; streak++; mood = "happy";
+        clickedBtn.classList.add("correct");
+        playCorrect();
+        typeText(wine.okMsg);
+      } else {
+        streak = 0; mood = "blep";
+        clickedBtn.classList.add("wrong");
+        buttons.forEach(b => { if (b.textContent === wine.name) b.classList.add("correct"); });
+        playWrong();
+        typeText(wine.badMsg);
+      }
+
+      scoreVal.textContent = score;
+      streakVal.textContent = streak;
+      btnNext.textContent = currentIndex === deck.length - 1 ? "VER RESULTADO ▶" : "SIGUIENTE COPA ▶";
+      btnNext.style.display = "inline-block";
+    }
+
+    function finishGame() {
+      showScreen(endScreen);
+      document.getElementById("finalScore").textContent = `${score} / ${deck.length} ACIERTOS`;
+      let rank = "Catador de Agua con Gas";
+      let msg = "Artemis te mira con cariño, pero te recomienda repasar un poco la carta de vinos.";
+      if (score >= 13) {
+        rank = "Gran Sommelier de Artemis";
+        msg = "¡Impresionante! Tenés el paladar más fino del barrio. Artemis levanta la copa por vos.";
+      } else if (score >= 9) {
+        rank = "Catador de Bodegón VIP";
+        msg = "¡Muy bien! Conocés tus cepas y te ganaste el derecho de descorchar la próxima botella.";
+      } else if (score >= 5) {
+        rank = "Aprendiz de Copetín";
+        msg = "Vas por buen camino. Un par de catas más con Artemis y no se te escapa ni un vino.";
+      }
+      document.getElementById("finalRank").textContent = rank;
+      document.getElementById("finalMsg").textContent = msg;
+    }
+
+    function drawScene() {
+      animTime += 0.05;
+      const wine = deck[currentIndex] || WINES[0];
+
+      ctx.fillStyle = "#1b0e1e";
+      ctx.fillRect(0, 0, 360, 160);
+
+      // Estantes con botellas
+      ctx.fillStyle = "#3a1e2f";
+      ctx.fillRect(20, 28, 320, 6);
+      ctx.fillRect(20, 62, 320, 6);
+
+      const bottleColors = ["#4f192d", "#2c4d35", "#6e2c26", "#3d224f", "#27473a"];
+      for (let i = 0; i < 10; i++) {
+        const bx = 34 + i * 30;
+        ctx.fillStyle = bottleColors[i % bottleColors.length];
+        ctx.fillRect(bx, 12, 10, 16);
+        ctx.fillRect(bx + 3, 6, 4, 6);
+        ctx.fillStyle = "#f0d8a8";
+        ctx.fillRect(bx + 2, 17, 6, 5);
+      }
+
+      // Barra
+      ctx.fillStyle = "#522b1e";
+      ctx.fillRect(0, 118, 360, 42);
+      ctx.fillStyle = "#7d4531";
+      ctx.fillRect(0, 118, 360, 5);
+
+      const bob = mood === "happy" ? Math.abs(Math.sin(animTime * 4)) * -6 : Math.sin(animTime * 1.5) * 1.5;
+      const ax = 128;
+      const ay = 48 + bob;
+
+      // Cola tabby anillada clarita
+      ctx.fillStyle = "#f0eae0";
+      ctx.fillRect(ax - 18, ay + 55, 20, 6);
+      ctx.fillStyle = "#a69d95";
+      ctx.fillRect(ax - 18, ay + 55, 4, 6);
+      ctx.fillRect(ax - 10, ay + 55, 4, 6);
+      ctx.fillRect(ax - 3, ay + 55, 3, 6);
+
+      // Cuerpo crema claro
+      ctx.fillStyle = "#f8f4ed";
+      ctx.fillRect(ax, ay + 36, 44, 34);
+      // Sombras suaves en costados
+      ctx.fillStyle = "#e0d8cd";
+      ctx.fillRect(ax + 2, ay + 44, 4, 2);
+      ctx.fillRect(ax + 38, ay + 46, 4, 2);
+
+      // Patas delanteras con franjas suaves
+      ctx.fillStyle = "#f8f4ed";
+      ctx.fillRect(ax + 4, ay + 56, 12, 16);
+      ctx.fillRect(ax + 28, ay + 56, 12, 16);
+      ctx.fillStyle = "#c9c1ba";
+      ctx.fillRect(ax + 4, ay + 59, 12, 2);
+      ctx.fillRect(ax + 4, ay + 64, 12, 2);
+      ctx.fillRect(ax + 28, ay + 59, 12, 2);
+      ctx.fillRect(ax + 28, ay + 64, 12, 2);
+      ctx.fillStyle = "#b5ada6";
+      ctx.fillRect(ax + 4, ay + 69, 12, 3);
+      ctx.fillRect(ax + 28, ay + 69, 12, 3);
+
+      // Moño sommelier
+      ctx.fillStyle = "#d93860";
+      ctx.fillRect(ax + 12, ay + 36, 20, 7);
+      ctx.fillStyle = "#f6c453";
+      ctx.fillRect(ax + 20, ay + 36, 4, 7);
+
+      // Orejas tabby point clarito
+      ctx.fillStyle = "#b5ada6";
+      ctx.fillRect(ax + 2, ay - 6, 12, 14);
+      ctx.fillRect(ax + 30, ay - 6, 12, 14);
+      ctx.fillStyle = "#9a9189";
+      ctx.fillRect(ax + 4, ay - 4, 8, 2);
+      ctx.fillRect(ax + 32, ay - 4, 8, 2);
+      ctx.fillStyle = "#e8c3c2";
+      ctx.fillRect(ax + 5, ay - 1, 6, 8);
+      ctx.fillRect(ax + 33, ay - 1, 6, 8);
+
+      // Cabeza bien crema clara (sin manchón marrón)
+      ctx.fillStyle = "#f8f4ed";
+      ctx.fillRect(ax, ay + 4, 44, 32);
+
+      // Rayitas "M" suaves en la frente
+      ctx.fillStyle = "#a69d95";
+      ctx.fillRect(ax + 14, ay + 6, 3, 6);
+      ctx.fillRect(ax + 21, ay + 6, 2, 7);
+      ctx.fillRect(ax + 27, ay + 6, 3, 6);
+      ctx.fillStyle = "#c9c1ba";
+      ctx.fillRect(ax + 18, ay + 8, 2, 4);
+      ctx.fillRect(ax + 24, ay + 8, 2, 4);
+
+      // Ojos celestes
+      if (mood === "happy") {
+        ctx.fillStyle = "#68d8ff";
+        ctx.fillRect(ax + 10, ay + 16, 7, 3);
+        ctx.fillRect(ax + 27, ay + 16, 7, 3);
+      } else {
+        ctx.fillStyle = "#68d8ff";
+        ctx.fillRect(ax + 10, ay + 15, 7, 7);
+        ctx.fillRect(ax + 27, ay + 15, 7, 7);
+        ctx.fillStyle = "#1b263b";
+        ctx.fillRect(ax + 13, ay + 17, 3, 3);
+        ctx.fillRect(ax + 30, ay + 17, 3, 3);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(ax + 11, ay + 16, 2, 2);
+        ctx.fillRect(ax + 28, ay + 16, 2, 2);
+      }
+
+      // Nariz rosada suave y boca
+      ctx.fillStyle = "#dfb0b0";
+      ctx.fillRect(ax + 19, ay + 23, 6, 3);
+      if (mood === "blep") {
+        ctx.fillStyle = "#ff6b8b";
+        ctx.fillRect(ax + 20, ay + 27, 4, 5);
+      } else {
+        ctx.fillStyle = "#9a9189";
+        ctx.fillRect(ax + 17, ay + 27, 10, 2);
+      }
+
+      // Bigotes
+      ctx.fillStyle = "#ede7dd";
+      ctx.fillRect(ax - 8, ay + 22, 10, 2);
+      ctx.fillRect(ax - 6, ay + 26, 8, 2);
+      ctx.fillRect(ax + 42, ay + 22, 10, 2);
+      ctx.fillRect(ax + 42, ay + 26, 8, 2);
+
+      // Copa
+      const gx = 218;
+      const gy = 80;
+      ctx.fillStyle = "#e6f7ff";
+      ctx.fillRect(gx, gy, 24, 24);
+      ctx.fillStyle = "#1b0e1e";
+      ctx.fillRect(gx + 2, gy + 2, 20, 20);
+      ctx.fillStyle = wine.color;
+      ctx.fillRect(gx + 2, gy + 9, 20, 13);
+      ctx.fillStyle = wine.highlight;
+      ctx.fillRect(gx + 2, gy + 9, 10, 3);
+
+      if (wine.bubbles) {
+        ctx.fillStyle = "#ffffff";
+        for (let b = 0; b < 5; b++) {
+          const bx = gx + 5 + b * 4;
+          const by = gy + 20 - ((animTime * 18 + b * 5) % 12);
+          ctx.fillRect(bx, by, 2, 2);
+        }
+      }
+
+      ctx.fillStyle = "#e6f7ff";
+      ctx.fillRect(gx + 10, gy + 24, 4, 18);
+      ctx.fillRect(gx + 4, gy + 42, 16, 4);
+
+      requestAnimationFrame(drawScene);
+    }
+
+    document.getElementById("btnStart").onclick = startGame;
+    document.getElementById("btnRestart").onclick = startGame;
+    btnNext.onclick = () => {
+      if (currentIndex < deck.length - 1) {
+        currentIndex++;
+        loadRound();
+      } else {
+        finishGame();
+      }
+    };
+
+    document.getElementById("btnSound").onclick = (e) => {
+      soundOn = !soundOn;
+      e.target.textContent = `SFX: ${soundOn ? "ON" : "OFF"}`;
+      e.target.classList.toggle("off", !soundOn);
+    };
+    document.getElementById("btnCrt").onclick = (e) => {
+      crtOn = !crtOn;
+      shell.classList.toggle("scanlines", crtOn);
+      e.target.textContent = `CRT: ${crtOn ? "ON" : "OFF"}`;
+      e.target.classList.toggle("off", !crtOn);
+    };
+
+    drawScene();
+  </script>
+</body>
+</html>

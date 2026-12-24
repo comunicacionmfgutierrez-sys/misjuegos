@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>CAT RUSH: Corré por Rolo (3 Niveles)</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #0a0a1a;
+    color: #fff;
+    font-family: 'Press Start 2P', monospace;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #game-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 540px;
+    height: 100dvh;
+    max-height: 820px;
+    background: #001133;
+    border: 4px solid #ffcc00;
+    box-shadow: 0 0 30px rgba(255, 204, 0, 0.35);
+    overflow: hidden;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+  }
+
+  /* HUD */
+  #hud {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: none;
+    justify-content: space-between;
+    align-items: flex-start;
+    font-size: 9px;
+    text-shadow: 2px 2px 0 #000;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .hud-box {
+    background: rgba(0, 0, 0, 0.6);
+    border: 2px solid #fff;
+    padding: 6px 8px;
+    border-radius: 4px;
+    line-height: 1.55;
+  }
+
+  .hud-items {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  /* Overlays */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 8, 28, 0.78);
+    text-align: center;
+    padding: 18px;
+    z-index: 10;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  h1 {
+    font-size: 22px;
+    color: #ffcc00;
+    text-shadow: 4px 4px 0 #c0392b;
+    margin: 0 0 10px 0;
+    line-height: 1.35;
+  }
+
+  .subtitle {
+    font-size: 10px;
+    color: #7ee8fa;
+    text-shadow: 2px 2px 0 #000;
+    margin-bottom: 14px;
+    line-height: 1.65;
+  }
+
+  .legend {
+    font-size: 9px;
+    color: #fff;
+    background: rgba(0,0,0,0.65);
+    border: 2px solid #ffcc00;
+    padding: 10px 12px;
+    border-radius: 6px;
+    margin-bottom: 18px;
+    line-height: 1.9;
+    text-align: left;
+  }
+
+  .btn-play {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 15px;
+    color: #111;
+    background: #ffcc00;
+    border: 4px solid #fff;
+    box-shadow: 0 6px 0 #b8860b, 0 0 20px rgba(255, 204, 0, 0.7);
+    padding: 15px 26px;
+    border-radius: 8px;
+    cursor: pointer;
+    animation: pulse 1.2s infinite;
+    margin: 8px 0;
+  }
+
+  .btn-play:active {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 #b8860b;
+  }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+  }
+
+  .controls-hint {
+    margin-top: 12px;
+    font-size: 8px;
+    color: #ddd;
+    line-height: 1.7;
+  }
+
+  /* Controles táctiles */
+  #touch-controls {
+    position: absolute;
+    bottom: 14px;
+    left: 12px;
+    right: 12px;
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  .touch-group {
+    display: flex;
+    gap: 10px;
+    pointer-events: auto;
+  }
+
+  .t-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 16px;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.22);
+    border: 3px solid #fff;
+    color: #fff;
+    text-shadow: 2px 2px 0 #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .t-btn:active {
+    background: rgba(255, 204, 0, 0.65);
+  }
+
+  .t-btn.jump {
+    width: 72px;
+    height: 58px;
+    border-radius: 14px;
+    font-size: 10px;
+    background: rgba(255, 204, 0, 0.35);
+    border-color: #ffcc00;
+  }
+
+  /* Minijuego pelea */
+  #fight-ui {
+    position: absolute;
+    bottom: 24px;
+    left: 16px;
+    right: 16px;
+    text-align: center;
+    z-index: 12;
+  }
+
+  .fight-bar-bg {
+    width: 100%;
+    height: 22px;
+    background: #222;
+    border: 3px solid #fff;
+    margin-bottom: 12px;
+    overflow: hidden;
+  }
+
+  .fight-bar-fill {
+    height: 100%;
+    width: 50%;
+    background: linear-gradient(90deg, #00e676, #ffeb3b);
+    transition: width 0.08s linear;
+  }
+
+  .btn-scratch {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 14px;
+    color: #fff;
+    background: #e53935;
+    border: 4px solid #fff;
+    box-shadow: 0 5px 0 #8e0000;
+    padding: 14px 24px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .btn-scratch:active {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 #8e0000;
+  }
+
+  #sound-toggle {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 15;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    background: rgba(0,0,0,0.6);
+    color: #ffcc00;
+    border: 2px solid #ffcc00;
+    padding: 5px 7px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <canvas id="gameCanvas" width="480" height="720"></canvas>
+
+  <button id="sound-toggle" title="Activar/Desactivar sonido">🔊 SFX</button>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-box">
+      <div id="hud-level" style="color:#7ee8fa;">NIVEL 1/3</div>
+      <div id="hud-progress" style="color:#ffcc00;">META: 0%</div>
+      <div id="hud-lives" style="color:#ff6b6b;">VIDAS: ❤️❤️❤️</div>
+    </div>
+    <div class="hud-box" style="margin-right: 68px;">
+      <div class="hud-items">
+        <span style="color:#ffaa00;">🍗<b id="cnt-food">0</b></span>
+        <span style="color:#4fc3f7;">💧<b id="cnt-water">0</b></span>
+        <span style="color:#b388ff;">🧪<b id="cnt-drops">0</b></span>
+      </div>
+      <div id="hud-score" style="color:#00e676; margin-top:2px;">PTS: 0/8</div>
+    </div>
+  </div>
+
+  <!-- PANTALLA INICIAL -->
+  <div id="start-screen" class="overlay">
+    <h1>CAT RUSH</h1>
+    <div class="subtitle">CORRÉ POR ROLO<br>¡3 niveles cada vez más difíciles!</div>
+    <div class="legend">
+      🍗 Alimento <b>Old Prince</b> (+1)<br>
+      💧 <b>Botellita de Agua</b> (+1)<br>
+      🧪 <b>Gotitas Homeopatía</b> (calma)<br>
+      🏁 <b>Nivel 1:</b> 8 ítems | <b>N2:</b> 12 | <b>N3:</b> 16<br>
+      🧡 ¡Superá los 3 para ver a <b>Rolo</b>!
+    </div>
+    <button id="play-btn" class="btn-play">▶ JUGAR</button>
+    <div class="controls-hint">
+      PC: Flechas ◀ ▶ / A D para moverse | ESPACIO saltar<br>
+      Celular: Usá los botones en pantalla
+    </div>
+  </div>
+
+  <!-- PANTALLA ENTRE NIVELES -->
+  <div id="level-screen" class="overlay hidden">
+    <h1 id="level-title" style="color:#00e676;">¡NIVEL SUPERADO!</h1>
+    <div id="level-msg" class="subtitle"></div>
+    <div id="level-info" class="legend"></div>
+    <button id="next-level-btn" class="btn-play">▶ SIGUIENTE NIVEL</button>
+  </div>
+
+  <!-- PANTALLA FINAL (WIN / LOSE) -->
+  <div id="end-screen" class="overlay hidden">
+    <h1 id="end-title">¡GANASTE!</h1>
+    <div id="end-msg" class="subtitle"></div>
+    <div id="end-stats" class="legend"></div>
+    <button id="retry-btn" class="btn-play">↻ JUGAR DE NUEVO</button>
+  </div>
+
+  <!-- PELEA GARRA CON GARRA -->
+  <div id="fight-ui" class="hidden">
+    <div style="font-size:10px; color:#ffcc00; text-shadow:2px 2px 0 #000; margin-bottom:6px;">
+      ¡PELEA GARRA CON GARRA! ¡APRETÁ RÁPIDO!
+    </div>
+    <div class="fight-bar-bg">
+      <div id="fight-bar" class="fight-bar-fill"></div>
+    </div>
+    <button id="scratch-btn" class="btn-scratch">🐾 ¡ZARPAZO!</button>
+  </div>
+
+  <!-- CONTROLES TÁCTILES -->
+  <div id="touch-controls">
+    <div class="touch-group">
+      <button id="btn-left" class="t-btn">◀</button>
+      <button id="btn-right" class="t-btn">▶</button>
+    </div>
+    <div class="touch-group">
+      <button id="btn-jump" class="t-btn jump">SALTAR</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // UI refs
+  const startScreen = document.getElementById('start-screen');
+  const levelScreen = document.getElementById('level-screen');
+  const levelTitle = document.getElementById('level-title');
+  const levelMsg = document.getElementById('level-msg');
+  const levelInfo = document.getElementById('level-info');
+  const nextLevelBtn = document.getElementById('next-level-btn');
+
+  const endScreen = document.getElementById('end-screen');
+  const endTitle = document.getElementById('end-title');
+  const endMsg = document.getElementById('end-msg');
+  const endStats = document.getElementById('end-stats');
+  const hud = document.getElementById('hud');
+  const touchControls = document.getElementById('touch-controls');
+  const fightUI = document.getElementById('fight-ui');
+  const fightBar = document.getElementById('fight-bar');
+  const playBtn = document.getElementById('play-btn');
+  const retryBtn = document.getElementById('retry-btn');
+  const scratchBtn = document.getElementById('scratch-btn');
+  const soundToggle = document.getElementById('sound-toggle');
+
+  const hudLevel = document.getElementById('hud-level');
+  const hudProgress = document.getElementById('hud-progress');
+  const hudLives = document.getElementById('hud-lives');
+  const cntFood = document.getElementById('cnt-food');
+  const cntWater = document.getElementById('cnt-water');
+  const cntDrops = document.getElementById('cnt-drops');
+  const hudScore = document.getElementById('hud-score');
+
+  // --- CONFIGURACIÓN DE LOS 3 NIVELES ---
+  const LEVELS = [
+    {
+      num: 1,
+      name: 'PISTA AMANECER',
+      speed: 0.010,
+      distStep: 0.125,
+      goalItems: 8,
+      itemEvery: 38,
+      obsEvery: 78,
+      vacoDrain: 0.28,
+      skyTop: '#001a4d',
+      skyBot: '#0066cc',
+      sideA: '#f39c12',
+      sideB: '#d68910',
+      midA: '#ffeb3b',
+      midB: '#2ecc71',
+      rim: '#ffd600'
+    },
+    {
+      num: 2,
+      name: 'TÚNEL NEÓN',
+      speed: 0.0145,
+      distStep: 0.11,
+      goalItems: 12,
+      itemEvery: 32,
+      obsEvery: 54,
+      vacoDrain: 0.35,
+      skyTop: '#1a0033',
+      skyBot: '#6a1b9a',
+      sideA: '#ec407a',
+      sideB: '#ad1457',
+      midA: '#00e5ff',
+      midB: '#7c4dff',
+      rim: '#00e5ff'
+    },
+    {
+      num: 3,
+      name: 'ESCAPE FINAL',
+      speed: 0.019,
+      distStep: 0.095,
+      goalItems: 16,
+      itemEvery: 26,
+      obsEvery: 40,
+      vacoDrain: 0.42,
+      skyTop: '#2b0000',
+      skyBot: '#b71c1c',
+      sideA: '#ff6f00',
+      sideB: '#bf360c',
+      midA: '#ffea00',
+      midB: '#ff1744',
+      rim: '#ffea00'
+    }
+  ];
+
+  let currentLevelIdx = 0;
+  let currentCfg = LEVELS[0];
+
+  // --- AUDIO 8-BITS (Web Audio API) ---
+  let audioCtx = null;
+  let soundOn = true;
+  soundToggle.addEventListener('click', () => {
+    soundOn = !soundOn;
+    soundToggle.textContent = soundOn ? '🔊 SFX' : '🔇 OFF';
+  });
+
+  function playTone(freq, duration, type = 'square', vol = 0.08, slideTo = null) {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + duration);
+      }
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (e) {}
+  }
+
+  function sfxItem() { playTone(660, 0.08, 'square', 0.07, 990); setTimeout(() => playTone(990, 0.1, 'square', 0.06), 60); }
+  function sfxJump() { playTone(260, 0.16, 'triangle', 0.09, 580); }
+  function sfxHit() { playTone(180, 0.22, 'sawtooth', 0.1, 60); }
+  function sfxScratch() { playTone(520, 0.06, 'sawtooth', 0.08, 180); }
+  function sfxLevelUp() {
+    [440, 554, 659, 880].forEach((n, i) => setTimeout(() => playTone(n, 0.14, 'square', 0.08), i * 95));
+  }
+  function sfxWin() {
+    [523, 659, 784, 1046].forEach((n, i) => setTimeout(() => playTone(n, 0.18, 'square', 0.08), i * 110));
+  }
+  function sfxLose() {
+    [330, 294, 247, 196].forEach((n, i) => setTimeout(() => playTone(n, 0.2, 'sawtooth', 0.08), i * 130));
+  }
+
+  // --- ESTADO DEL JUEGO ---
+  let state = 'menu';
+  let frame = 0;
+  let distance = 0;
+  const GOAL_DISTANCE = 100;
+
+  let playerAngle = 0;
+  let playerJump = 0;
+  let playerJumpVel = 0;
+  let lives = 3;
+  let invuln = 0;
+  let calmTimer = 0;
+
+  let foodCount = 0;
+  let waterCount = 0;
+  let dropsCount = 0;
+  let levelItems = 0;
+  let totalItemsAll = 0;
+
+  let items = [];
+  let obstacles = [];
+  let particles = [];
+
+  let fightMeter = 50;
+  let fightTimer = 0;
+  let scratchAnim = 0;
+
+  const keys = { left: false, right: false };
+
+  function doJump() {
+    if (state === 'playing' && playerJump <= 0.01) {
+      playerJumpVel = 13.5;
+      sfxJump();
+    }
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault();
+      if (state === 'menu' || state === 'win' || state === 'lose') startNewGame();
+      else if (state === 'levelClear') startNextLevel();
+      else if (state === 'fight') doScratch();
+      else doJump();
+    }
+    if (e.code === 'Enter') {
+      if (state === 'menu' || state === 'win' || state === 'lose') startNewGame();
+      else if (state === 'levelClear') startNextLevel();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+  });
+
+  const btnLeft = document.getElementById('btn-left');
+  const btnRight = document.getElementById('btn-right');
+  const btnJump = document.getElementById('btn-jump');
+
+  const bindHold = (el, key) => {
+    const on = (e) => { e.preventDefault(); keys[key] = true; };
+    const off = (e) => { e.preventDefault(); keys[key] = false; };
+    el.addEventListener('pointerdown', on);
+    el.addEventListener('pointerup', off);
+    el.addEventListener('pointerleave', off);
+    el.addEventListener('pointercancel', off);
+  };
+  bindHold(btnLeft, 'left');
+  bindHold(btnRight, 'right');
+  btnJump.addEventListener('pointerdown', (e) => { e.preventDefault(); doJump(); });
+
+  playBtn.addEventListener('click', startNewGame);
+  retryBtn.addEventListener('click', startNewGame);
+  nextLevelBtn.addEventListener('click', startNextLevel);
+  scratchBtn.addEventListener('click', doScratch);
+
+  // --- PROYECCIÓN DEL MEDIO TUBO ---
+  function projectTube(angle, z) {
+    const p = Math.pow(z, 1.85);
+    const horizonY = 175;
+    const baseRadius = 220;
+    const r = 18 + baseRadius * p;
+    const cx = W / 2;
+    const cy = horizonY + 345 * p;
+    const theta = angle * 1.12;
+    const x = cx + Math.sin(theta) * r;
+    const y = cy + Math.cos(theta) * r * 0.42 - (1 - Math.abs(Math.cos(theta))) * 60 * p;
+    const scale = 0.22 + 0.95 * p;
+    return { x, y, scale, cx, cy, r };
+  }
+
+  function drawPixelRect(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
+  // Gatito gris y blanco con remerita celeste
+  function drawGrayCat(x, y, scale, runPhase, scared = false, view = 'front') {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    const bob = Math.sin(runPhase) * 3;
+    const legSwing = Math.sin(runPhase * 1.4) * 6;
+
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(0, 32, 20, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (view === 'tunnel') {
+      drawPixelRect(-3, -6 + bob, 6, 12, '#6e7681');
+      drawPixelRect(-2, -14 + bob, 4, 9, '#8d96a0');
+
+      drawPixelRect(-12, 18 + legSwing * 0.45, 9, 13, '#d9d9d9');
+      drawPixelRect(3, 18 - legSwing * 0.45, 9, 13, '#d9d9d9');
+
+      drawPixelRect(-15, -2 + bob, 30, 22, '#4f9be6');
+      drawPixelRect(-15, 16 + bob, 30, 4, '#2c6299');
+      drawPixelRect(-22, 0 + bob - legSwing * 0.3, 8, 12, '#3d82c7');
+      drawPixelRect(-22, 10 + bob - legSwing * 0.3, 8, 6, '#e6e6e6');
+      drawPixelRect(14, 0 + bob + legSwing * 0.3, 8, 12, '#3d82c7');
+      drawPixelRect(14, 10 + bob + legSwing * 0.3, 8, 6, '#e6e6e6');
+
+      drawPixelRect(-18, -32 + bob, 36, 31, '#586069');
+      drawPixelRect(-16, -30 + bob, 32, 27, '#7d8590');
+
+      drawPixelRect(-18, -42 + bob, 10, 12, '#586069');
+      drawPixelRect(-16, -39 + bob, 6, 7, '#e89ba4');
+      drawPixelRect(8, -42 + bob, 10, 12, '#586069');
+      drawPixelRect(10, -39 + bob, 6, 7, '#e89ba4');
+
+      drawPixelRect(-8, -22 + bob, 16, 12, '#ffffff');
+      drawPixelRect(-11, -29 + bob, 4, 7, '#484f58');
+      drawPixelRect(7, -29 + bob, 4, 7, '#484f58');
+
+      drawPixelRect(-13, -24 + bob, 4, 4, '#2ecc71');
+      drawPixelRect(9, -24 + bob, 4, 4, '#2ecc71');
+
+      if (calmTimer > 0) {
+        ctx.strokeStyle = 'rgba(179, 136, 255, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, -4 + bob, 34, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    drawPixelRect(-12, 18 + legSwing * 0.5, 9, 13, '#ffffff');
+    drawPixelRect(3, 18 - legSwing * 0.5, 9, 13, '#ffffff');
+    drawPixelRect(-12, 28 + legSwing * 0.5, 9, 4, '#d9d9d9');
+    drawPixelRect(3, 28 - legSwing * 0.5, 9, 4, '#d9d9d9');
+
+    drawPixelRect(-15, -2 + bob, 30, 22, '#4f9be6');
+    drawPixelRect(-15, 16 + bob, 30, 4, '#3675b5');
+    drawPixelRect(-22, 0 + bob - legSwing * 0.3, 8, 12, '#4f9be6');
+    drawPixelRect(-22, 10 + bob - legSwing * 0.3, 8, 6, '#ffffff');
+    drawPixelRect(14, 0 + bob + legSwing * 0.3, 8, 12, '#4f9be6');
+    drawPixelRect(14, 10 + bob + legSwing * 0.3, 8, 6, '#ffffff');
+
+    drawPixelRect(12, 8 + bob, 12, 5, '#6e7681');
+    drawPixelRect(20, 2 + bob, 5, 8, '#8d96a0');
+
+    drawPixelRect(-18, -32 + bob, 36, 31, '#586069');
+    drawPixelRect(-16, -30 + bob, 32, 27, '#7d8590');
+
+    drawPixelRect(-18, -42 + bob, 10, 12, '#586069');
+    drawPixelRect(-16, -39 + bob, 6, 8, '#f4a5ae');
+    drawPixelRect(8, -42 + bob, 10, 12, '#586069');
+    drawPixelRect(10, -39 + bob, 6, 8, '#f4a5ae');
+
+    drawPixelRect(-10, -18 + bob, 20, 15, '#ffffff');
+    drawPixelRect(-4, -25 + bob, 8, 8, '#ffffff');
+
+    drawPixelRect(-11, -29 + bob, 4, 6, '#484f58');
+    drawPixelRect(7, -29 + bob, 4, 6, '#484f58');
+
+    drawPixelRect(-12, -23 + bob, 8, 8, '#222');
+    drawPixelRect(-11, -22 + bob, 6, 6, '#2ecc71');
+    drawPixelRect(-9, -21 + bob, 3, 4, '#111');
+    drawPixelRect(-11, -22 + bob, 2, 2, '#fff');
+
+    drawPixelRect(4, -23 + bob, 8, 8, '#222');
+    drawPixelRect(5, -22 + bob, 6, 6, '#2ecc71');
+    drawPixelRect(7, -21 + bob, 3, 4, '#111');
+    drawPixelRect(5, -22 + bob, 2, 2, '#fff');
+
+    drawPixelRect(-2, -14 + bob, 4, 3, '#e58e98');
+    if (scared) {
+      drawPixelRect(-5, -10 + bob, 10, 6, '#5c1a1a');
+      drawPixelRect(-4, -9 + bob, 8, 2, '#ffffff');
+    } else {
+      drawPixelRect(-4, -10 + bob, 2, 2, '#333');
+      drawPixelRect(2, -10 + bob, 2, 2, '#333');
+      drawPixelRect(-2, -9 + bob, 4, 1, '#333');
+    }
+
+    drawPixelRect(-24, -14 + bob, 7, 1, '#eee');
+    drawPixelRect(-23, -11 + bob, 6, 1, '#eee');
+    drawPixelRect(17, -14 + bob, 7, 1, '#eee');
+    drawPixelRect(17, -11 + bob, 6, 1, '#eee');
+
+    ctx.restore();
+  }
+
+  // Gatito negro y blanco encapuchado (Vaco)
+  function drawVacoCat(x, y, scale, runPhase, view = 'front') {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    const bob = Math.sin(runPhase) * 3;
+
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(0, 34, 22, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (view === 'tunnel') {
+      drawPixelRect(-20, -4 + bob, 40, 34, '#111318');
+      drawPixelRect(-16, -2 + bob, 32, 30, '#191c24');
+      drawPixelRect(-24, 4 + bob, 8, 16, '#111318');
+      drawPixelRect(16, 4 + bob, 8, 16, '#111318');
+      drawPixelRect(-24, 18 + bob, 8, 6, '#e6e6e6');
+      drawPixelRect(16, 18 + bob, 8, 6, '#e6e6e6');
+
+      drawPixelRect(-21, -36 + bob, 42, 34, '#111318');
+      drawPixelRect(-12, -45 + bob, 24, 10, '#111318');
+      drawPixelRect(-5, -50 + bob, 10, 6, '#111318');
+
+      drawPixelRect(-7, -24 + bob, 14, 12, '#ffffff');
+      drawPixelRect(-14, -24 + bob, 3, 5, '#ffd600');
+      drawPixelRect(11, -24 + bob, 3, 5, '#ffd600');
+
+      ctx.restore();
+      return;
+    }
+
+    drawPixelRect(-20, -4 + bob, 40, 34, '#111318');
+    drawPixelRect(-16, -2 + bob, 32, 30, '#1e222b');
+    drawPixelRect(-24, 4 + bob, 8, 16, '#111318');
+    drawPixelRect(16, 4 + bob, 8, 16, '#111318');
+    drawPixelRect(-24, 18 + bob, 8, 6, '#ffffff');
+    drawPixelRect(16, 18 + bob, 8, 6, '#ffffff');
+
+    drawPixelRect(-21, -36 + bob, 42, 34, '#111318');
+    drawPixelRect(-12, -45 + bob, 24, 10, '#111318');
+    drawPixelRect(-5, -50 + bob, 10, 6, '#111318');
+
+    drawPixelRect(-15, -30 + bob, 30, 24, '#181a20');
+    drawPixelRect(-12, -16 + bob, 24, 12, '#ffffff');
+    drawPixelRect(-4, -22 + bob, 8, 8, '#ffffff');
+
+    drawPixelRect(-11, -24 + bob, 8, 8, '#000');
+    drawPixelRect(-10, -23 + bob, 6, 6, '#ffd600');
+    drawPixelRect(-8, -22 + bob, 2, 4, '#111');
+    drawPixelRect(-10, -23 + bob, 2, 2, '#fff');
+
+    drawPixelRect(3, -24 + bob, 8, 8, '#000');
+    drawPixelRect(4, -23 + bob, 6, 6, '#ffd600');
+    drawPixelRect(6, -22 + bob, 2, 4, '#111');
+    drawPixelRect(4, -23 + bob, 2, 2, '#fff');
+
+    drawPixelRect(-2, -13 + bob, 4, 3, '#222');
+    drawPixelRect(-4, -9 + bob, 8, 2, '#333');
+
+    drawPixelRect(-21, -13 + bob, 6, 1, '#fff');
+    drawPixelRect(15, -13 + bob, 6, 1, '#fff');
+
+    ctx.restore();
+  }
+
+  // Gatito naranja con ojos amarillos (Rolo)
+  function drawRoloCat(x, y, scale, bobPhase) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    const bob = Math.sin(bobPhase) * 2.5;
+
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(0, 32, 20, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    drawPixelRect(-15, 0 + bob, 30, 24, '#f39c12');
+    drawPixelRect(-10, 4 + bob, 20, 16, '#fde3a7');
+    drawPixelRect(-12, 22 + bob, 9, 9, '#f39c12');
+    drawPixelRect(3, 22 + bob, 9, 9, '#f39c12');
+    drawPixelRect(-12, 27 + bob, 9, 4, '#fff');
+    drawPixelRect(3, 27 + bob, 9, 4, '#fff');
+
+    drawPixelRect(13, 12 + bob, 14, 5, '#e67e22');
+    drawPixelRect(22, 4 + bob, 5, 10, '#f39c12');
+
+    drawPixelRect(-18, -32 + bob, 36, 32, '#e67e22');
+    drawPixelRect(-16, -30 + bob, 32, 28, '#f5ab35');
+
+    drawPixelRect(-18, -42 + bob, 10, 12, '#e67e22');
+    drawPixelRect(-16, -39 + bob, 6, 8, '#f8b9c1');
+    drawPixelRect(8, -42 + bob, 10, 12, '#e67e22');
+    drawPixelRect(10, -39 + bob, 6, 8, '#f8b9c1');
+
+    drawPixelRect(-6, -30 + bob, 4, 6, '#d35400');
+    drawPixelRect(2, -30 + bob, 4, 6, '#d35400');
+    drawPixelRect(-15, -20 + bob, 5, 3, '#d35400');
+    drawPixelRect(10, -20 + bob, 5, 3, '#d35400');
+
+    drawPixelRect(-9, -16 + bob, 18, 12, '#fff3cd');
+
+    drawPixelRect(-12, -23 + bob, 8, 8, '#222');
+    drawPixelRect(-11, -22 + bob, 6, 6, '#ffea00');
+    drawPixelRect(-9, -21 + bob, 3, 4, '#111');
+    drawPixelRect(-11, -22 + bob, 2, 2, '#fff');
+
+    drawPixelRect(4, -23 + bob, 8, 8, '#222');
+    drawPixelRect(5, -22 + bob, 6, 6, '#ffea00');
+    drawPixelRect(7, -21 + bob, 3, 4, '#111');
+    drawPixelRect(5, -22 + bob, 2, 2, '#fff');
+
+    drawPixelRect(-2, -14 + bob, 4, 3, '#e58e98');
+    drawPixelRect(-5, -9 + bob, 10, 2, '#5c2a0c');
+    drawPixelRect(-6, -11 + bob, 2, 2, '#5c2a0c');
+    drawPixelRect(4, -11 + bob, 2, 2, '#5c2a0c');
+
+    drawPixelRect(-23, -13 + bob, 7, 1, '#fff');
+    drawPixelRect(16, -13 + bob, 7, 1, '#fff');
+
+    ctx.restore();
+  }
+
+  // --- ITEMS & OBSTÁCULOS ---
+  function drawItem(type, x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    if (type === 'food') {
+      drawPixelRect(-14, -18, 28, 36, '#1a237e');
+      drawPixelRect(-12, -14, 24, 28, '#283593');
+      drawPixelRect(-12, -18, 24, 7, '#ffca28');
+      drawPixelRect(-8, -4, 16, 12, '#ff7043');
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 7px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('OP', 0, 5);
+    } else if (type === 'water') {
+      drawPixelRect(-5, -20, 10, 5, '#0288d1');
+      drawPixelRect(-9, -15, 18, 30, '#81d4fa');
+      drawPixelRect(-9, -4, 18, 10, '#0288d1');
+      drawPixelRect(-6, -12, 4, 18, '#e1f5fe');
+    } else if (type === 'drops') {
+      drawPixelRect(-4, -22, 8, 8, '#333');
+      drawPixelRect(-9, -14, 18, 28, '#7e57c2');
+      drawPixelRect(-7, -6, 14, 12, '#ede7f6');
+      drawPixelRect(-2, -3, 4, 6, '#e91e63');
+    }
+
+    ctx.restore();
+  }
+
+  function drawObstacle(x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = '#222';
+    ctx.beginPath();
+    ctx.arc(0, 0, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ff1744';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + frame * (0.08 + currentLevelIdx * 0.03);
+      drawPixelRect(Math.cos(a) * 18 - 3, Math.sin(a) * 18 - 3, 6, 6, '#ff5252');
+    }
+    ctx.restore();
+  }
+
+  // --- FONDO MEDIO TUBO SEGÚN NIVEL ---
+  function drawBackground() {
+    const grad = ctx.createLinearGradient(0, 0, 0, 240);
+    grad.addColorStop(0, currentCfg.skyTop);
+    grad.addColorStop(1, currentCfg.skyBot);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 28; i++) {
+      const sx = (i * 97 + frame * (0.2 + currentLevelIdx * 0.15)) % W;
+      const sy = (i * 43) % 165;
+      const sz = (i % 3 === 0) ? 3 : 2;
+      ctx.fillRect(sx, sy, sz, sz);
+    }
+
+    const segs = 14;
+    const offset = (frame * (0.04 + currentLevelIdx * 0.015)) % 1;
+    for (let i = 0; i < segs; i++) {
+      const z1 = (i + offset) / segs;
+      const z2 = (i + 1 + offset) / segs;
+      const pL1 = projectTube(-1.05, z1);
+      const pR1 = projectTube(1.05, z1);
+      const pL2 = projectTube(-1.05, z2);
+      const pR2 = projectTube(1.05, z2);
+
+      const stripe = i % 2 === 0;
+      const pC1 = projectTube(-0.35, z1);
+      const pC2 = projectTube(0.35, z1);
+      const pC3 = projectTube(0.35, z2);
+      const pC4 = projectTube(-0.35, z2);
+
+      ctx.fillStyle = stripe ? currentCfg.sideA : currentCfg.sideB;
+      ctx.beginPath();
+      ctx.moveTo(pL1.x, pL1.y);
+      ctx.lineTo(pC1.x, pC1.y);
+      ctx.lineTo(pC4.x, pC4.y);
+      ctx.lineTo(pL2.x, pL2.y);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = stripe ? currentCfg.midA : currentCfg.midB;
+      ctx.beginPath();
+      ctx.moveTo(pC1.x, pC1.y);
+      ctx.lineTo(pC2.x, pC2.y);
+      ctx.lineTo(pC3.x, pC3.y);
+      ctx.lineTo(pC4.x, pC4.y);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = stripe ? currentCfg.sideA : currentCfg.sideB;
+      ctx.beginPath();
+      ctx.moveTo(pC2.x, pC2.y);
+      ctx.lineTo(pR1.x, pR1.y);
+      ctx.lineTo(pR2.x, pR2.y);
+      ctx.lineTo(pC3.x, pC3.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.strokeStyle = currentCfg.rim;
+    ctx.lineWidth = 4;
+    [-1.05, 1.05].forEach(ang => {
+      ctx.beginPath();
+      for (let i = 0; i <= 10; i++) {
+        const pt = projectTube(ang, i / 10);
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+    });
+  }
+
+  function spawnParticle(x, y, color) {
+    for (let i = 0; i < 8; i++) {
+      particles.push({
+        x, y,
+        vx: (Math.random() - 0.5) * 6,
+        vy: (Math.random() - 0.5) * 6 - 2,
+        life: 20,
+        color
+      });
+    }
+  }
+
+  function updateHUD() {
+    const pct = Math.min(100, Math.floor((distance / GOAL_DISTANCE) * 100));
+    hudLevel.textContent = `NIVEL ${currentCfg.num}/3`;
+    hudProgress.textContent = `META: ${pct}%`;
+    hudLives.textContent = `VIDAS: ${'❤️'.repeat(Math.max(0, lives))}`;
+    cntFood.textContent = foodCount;
+    cntWater.textContent = waterCount;
+    cntDrops.textContent = dropsCount;
+    hudScore.textContent = `PTS: ${levelItems}/${currentCfg.goalItems}`;
+  }
+
+  function initLevel(idx) {
+    currentLevelIdx = idx;
+    currentCfg = LEVELS[idx];
+    state = 'playing';
+    frame = 0;
+    distance = 0;
+    playerAngle = 0;
+    playerJump = 0;
+    playerJumpVel = 0;
+    lives = 3;
+    invuln = 0;
+    calmTimer = 0;
+    levelItems = 0;
+    items = [];
+    obstacles = [];
+    particles = [];
+
+    startScreen.classList.add('hidden');
+    levelScreen.classList.add('hidden');
+    endScreen.classList.add('hidden');
+    fightUI.classList.add('hidden');
+    hud.style.display = 'flex';
+    touchControls.style.display = 'flex';
+    updateHUD();
+  }
+
+  function startNewGame() {
+    foodCount = 0;
+    waterCount = 0;
+    dropsCount = 0;
+    totalItemsAll = 0;
+    initLevel(0);
+  }
+
+  function showLevelClear() {
+    state = 'levelClear';
+    sfxLevelUp();
+    hud.style.display = 'none';
+    touchControls.style.display = 'none';
+    const nextCfg = LEVELS[currentLevelIdx + 1];
+    levelTitle.textContent = `¡NIVEL ${currentCfg.num} LISTO!`;
+    levelMsg.innerHTML = `Superaste <b>${currentCfg.name}</b>.<br>Ahora viene: <b>${nextCfg.name}</b>`;
+    levelInfo.innerHTML = `
+      ⚡ Velocidad: <b>MÁS RÁPIDA</b><br>
+      🎯 Meta de ítems: <b>${nextCfg.goalItems}</b><br>
+      ⚠️ ¡Vaco viene más rápido atrás!
+    `;
+    levelScreen.classList.remove('hidden');
+  }
+
+  function startNextLevel() {
+    if (currentLevelIdx + 1 < LEVELS.length) {
+      initLevel(currentLevelIdx + 1);
+    } else {
+      finishGame(true);
+    }
+  }
+
+  function startFight() {
+    state = 'fight';
+    fightMeter = 50;
+    fightTimer = 0;
+    hud.style.display = 'none';
+    touchControls.style.display = 'none';
+    fightUI.classList.remove('hidden');
+    fightBar.style.width = fightMeter + '%';
+  }
+
+  function doScratch() {
+    if (state !== 'fight') return;
+    fightMeter = Math.min(100, fightMeter + 11.5);
+    scratchAnim = 8;
+    sfxScratch();
+    spawnParticle(W / 2 + (Math.random() - 0.5) * 60, H / 2, '#ffeb3b');
+  }
+
+  function finishGame(won) {
+    state = won ? 'win' : 'lose';
+    hud.style.display = 'none';
+    touchControls.style.display = 'none';
+    fightUI.classList.add('hidden');
+    levelScreen.classList.add('hidden');
+    endScreen.classList.remove('hidden');
+
+    if (won) {
+      sfxWin();
+      endTitle.textContent = '¡GANASTE!';
+      endTitle.style.color = '#00e676';
+      endMsg.innerHTML = '¡Superaste los 3 niveles y te<br>reencontraste con <b>ROLO</b>! 🧡🐾';
+    } else {
+      sfxLose();
+      endTitle.textContent = '¡PERDISTE!';
+      endTitle.style.color = '#ff5252';
+      endMsg.innerHTML = `Vaco te alcanzó en el Nivel ${currentCfg.num}<br>y te ganó la pelea garra con garra 😹`;
+    }
+
+    endStats.innerHTML = `
+      🏁 Llegaste al nivel: <b>${currentCfg.num}/3</b><br>
+      🍗 Old Prince: <b>${foodCount}</b><br>
+      💧 Agua: <b>${waterCount}</b><br>
+      🧪 Gotitas: <b>${dropsCount}</b><br>
+      ⭐ Total ítems: <b>${totalItemsAll}</b>
+    `;
+  }
+
+  // --- BUCLE PRINCIPAL ---
+  function loop() {
+    frame++;
+    ctx.clearRect(0, 0, W, H);
+
+    if (state === 'menu') {
+      currentCfg = LEVELS[0];
+      drawBackground();
+      const demoAng = Math.sin(frame * 0.04) * 0.6;
+      const pPos = projectTube(demoAng, 0.78);
+      const vPos = projectTube(demoAng * 0.8, 0.94);
+      drawGrayCat(pPos.x, pPos.y - 10, 1.1, frame * 0.25, true, 'tunnel');
+      drawVacoCat(vPos.x, vPos.y + 4, 0.9, frame * 0.22, 'tunnel');
+    }
+
+    else if (state === 'levelClear') {
+      drawBackground();
+      ctx.fillStyle = 'rgba(0, 20, 40, 0.55)';
+      ctx.fillRect(0, 0, W, H);
+      drawGrayCat(W / 2, H / 2 - 140, 1.35, frame * 0.2, false, 'front');
+    }
+
+    else if (state === 'playing') {
+      drawBackground();
+
+      if (keys.left) playerAngle -= 0.058;
+      if (keys.right) playerAngle += 0.058;
+      playerAngle = Math.max(-0.92, Math.min(0.92, playerAngle));
+
+      if (playerJump > 0 || playerJumpVel > 0) {
+        playerJump += playerJumpVel;
+        playerJumpVel -= 0.9;
+        if (playerJump <= 0) {
+          playerJump = 0;
+          playerJumpVel = 0;
+        }
+      }
+
+      if (invuln > 0) invuln--;
+      if (calmTimer > 0) calmTimer--;
+
+      const spd = calmTimer > 0 ? currentCfg.distStep * 1.2 : currentCfg.distStep;
+      distance += spd;
+
+      if (frame % currentCfg.itemEvery === 0) {
+        const types = ['food', 'water', 'drops'];
+        items.push({
+          type: types[Math.floor(Math.random() * types.length)],
+          angle: (Math.random() * 1.6) - 0.8,
+          z: 0.05
+        });
+      }
+
+      if (frame % currentCfg.obsEvery === 0) {
+        obstacles.push({
+          angle: (Math.random() * 1.6) - 0.8,
+          z: 0.05
+        });
+      }
+
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        it.z += currentCfg.speed * (calmTimer > 0 ? 1.12 : 1);
+        const pos = projectTube(it.angle, Math.min(1.05, it.z));
+        drawItem(it.type, pos.x, pos.y - 12 * pos.scale, pos.scale * 1.05);
+
+        if (it.z > 0.72 && it.z < 0.88 && Math.abs(it.angle - playerAngle) < 0.28) {
+          sfxItem();
+          if (it.type === 'food') foodCount++;
+          if (it.type === 'water') waterCount++;
+          if (it.type === 'drops') { dropsCount++; calmTimer = 180; }
+          levelItems++;
+          totalItemsAll++;
+          spawnParticle(pos.x, pos.y, '#ffeb3b');
+          items.splice(i, 1);
+          updateHUD();
+        } else if (it.z > 1.08) {
+          items.splice(i, 1);
+        }
+      }
+
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const ob = obstacles[i];
+        ob.z += currentCfg.speed;
+        const pos = projectTube(ob.angle, Math.min(1.05, ob.z));
+        drawObstacle(pos.x, pos.y - 10 * pos.scale, pos.scale * 0.95);
+
+        if (
+          ob.z > 0.74 && ob.z < 0.86 &&
+          Math.abs(ob.angle - playerAngle) < 0.22 &&
+          playerJump < 28 &&
+          invuln <= 0
+        ) {
+          sfxHit();
+          lives--;
+          invuln = 68;
+          spawnParticle(pos.x, pos.y, '#ff1744');
+          obstacles.splice(i, 1);
+          updateHUD();
+          if (lives <= 0) {
+            startFight();
+            break;
+          }
+        } else if (ob.z > 1.08) {
+          obstacles.splice(i, 1);
+        }
+      }
+
+      const pPos = projectTube(playerAngle, 0.78);
+      if (invuln % 6 < 3) {
+        drawGrayCat(pPos.x, pPos.y - 12 - playerJump, 1.12, frame * 0.35, calmTimer <= 0, 'tunnel');
+      }
+
+      const vacoZ = 0.95 - currentLevelIdx * 0.02;
+      const vacoAng = playerAngle * 0.82 + Math.sin(frame * (0.1 + currentLevelIdx * 0.03)) * 0.08;
+      const vPos = projectTube(vacoAng, vacoZ);
+      drawVacoCat(vPos.x, vPos.y + 10, 0.92, frame * 0.3, 'tunnel');
+
+      if (distance >= GOAL_DISTANCE) {
+        if (levelItems >= currentCfg.goalItems) {
+          if (currentLevelIdx < LEVELS.length - 1) showLevelClear();
+          else finishGame(true);
+        } else {
+          startFight();
+        }
+      }
+      if (frame % 10 === 0) updateHUD();
+    }
+
+    else if (state === 'win') {
+      drawBackground();
+      ctx.fillStyle = 'rgba(0, 20, 40, 0.55)';
+      ctx.fillRect(0, 0, W, H);
+      drawGrayCat(W / 2 - 55, H / 2 - 120, 1.5, frame * 0.15, false, 'front');
+      drawRoloCat(W / 2 + 55, H / 2 - 120, 1.5, frame * 0.15);
+      ctx.font = '24px serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('❤️', W / 2, H / 2 - 185 + Math.sin(frame * 0.1) * 8);
+    }
+
+    else if (state === 'fight') {
+      drawBackground();
+      ctx.fillStyle = 'rgba(30, 0, 0, 0.55)';
+      ctx.fillRect(0, 0, W, H);
+
+      fightTimer++;
+      fightMeter -= currentCfg.vacoDrain;
+      fightBar.style.width = Math.max(0, Math.min(100, fightMeter)) + '%';
+
+      const shake = scratchAnim > 0 ? (Math.random() - 0.5) * 14 : 0;
+      if (scratchAnim > 0) scratchAnim--;
+
+      drawGrayCat(W / 2 - 68 + shake, H / 2 - 40, 1.65, frame * 0.5, true, 'front');
+      drawVacoCat(W / 2 + 68 - shake, H / 2 - 40, 1.65, frame * 0.5, 'front');
+
+      if (scratchAnim > 0) {
+        ctx.strokeStyle = '#ffeb3b';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(W / 2 - 20, H / 2 - 70);
+        ctx.lineTo(W / 2 + 40, H / 2 - 10);
+        ctx.moveTo(W / 2 - 10, H / 2 - 80);
+        ctx.lineTo(W / 2 + 50, H / 2 - 20);
+        ctx.stroke();
+      }
+
+      if (fightMeter >= 100) {
+        if (currentLevelIdx < LEVELS.length - 1) showLevelClear();
+        else finishGame(true);
+      }
+      if (fightMeter <= 0 || fightTimer > 900) finishGame(false);
+    }
+
+    else if (state === 'lose') {
+      drawBackground();
+      ctx.fillStyle = 'rgba(40, 0, 0, 0.65)';
+      ctx.fillRect(0, 0, W, H);
+      drawVacoCat(W / 2, H / 2 - 125, 1.6, frame * 0.12, 'front');
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life--;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, 5, 5);
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  loop();
+})();
+</script>
+</body>
+</html>

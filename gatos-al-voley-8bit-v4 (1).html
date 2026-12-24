@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Gatos al Vóley 8-Bit - Edición Arcade Pro</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #100b1a; color: #fff6d6;
+    font-family: 'Courier New', Courier, monospace;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  #wrap {
+    width: 100%; max-width: 900px;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 6px;
+  }
+  canvas {
+    width: 100%; height: auto; aspect-ratio: 16 / 9;
+    background: #2882f2;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+    border: 4px solid #fff6d6;
+    box-shadow: 0 0 0 4px #2a1e47, 0 14px 36px rgba(0,0,0,0.7);
+    display: block;
+  }
+  .hud-bar {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; padding: 4px 6px; color: #ffd97d;
+    gap: 8px; flex-wrap: wrap;
+  }
+  .hud-bar button {
+    background: #2e2152; color: #fff6d6; border: 2px solid #ffd97d;
+    font-family: inherit; font-weight: bold; font-size: 11px;
+    padding: 4px 8px; cursor: pointer;
+  }
+  .hud-bar button:active { background: #ffd97d; color: #100b1a; }
+
+  #touch-controls {
+    width: 100%; display: none; justify-content: space-between; align-items: center;
+    margin-top: 8px; gap: 6px;
+  }
+  .t-group { display: flex; gap: 6px; }
+  .t-btn {
+    background: rgba(46,33,82,0.92); color: #fff6d6;
+    border: 3px solid #ffd97d; border-radius: 6px;
+    font-family: inherit; font-weight: bold; font-size: 14px;
+    min-width: 56px; height: 48px;
+    display: flex; align-items: center; justify-content: center;
+    touch-action: none;
+  }
+  .t-btn.act { border-color: #ff6b6b; background: rgba(120,30,45,0.92); }
+  .t-btn.alt { border-color: #72efdd; background: rgba(20,80,85,0.92); }
+  .t-btn.pressed { transform: scale(0.94); filter: brightness(1.3); }
+
+  @media (hover: none) and (pointer: coarse), (max-width: 780px) {
+    #touch-controls { display: flex; }
+  }
+  .hint {
+    font-size: 11px; color: #b8b0d8; text-align: center; margin-top: 6px;
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="hud-bar">
+    <span>GATOS AL VÓLEY 8-BIT · EDICIÓN ARCADE PRO · 3 SETS A 15</span>
+    <div>
+      <button id="btn-sound">SONIDO: ON</button>
+      <button id="btn-menu">MENÚ</button>
+    </div>
+  </div>
+  <canvas id="game" width="480" height="270"></canvas>
+
+  <div id="touch-controls">
+    <div class="t-group">
+      <div class="t-btn" data-key="left">◄</div>
+      <div class="t-btn" data-key="right">►</div>
+    </div>
+    <div class="t-group">
+      <div class="t-btn alt" data-key="switch">CAMB</div>
+      <div class="t-btn" data-key="jump">SALT</div>
+      <div class="t-btn act" data-key="hit">GOLP</div>
+    </div>
+  </div>
+
+  <div class="hint">
+    1P: A/D o ◄/► mover · W/▲ saltar · ESPACIO/ENTER golpear/sacar · Q/TAB cambiar gato &nbsp;|&nbsp; 2P: J1 (WASD + ESPACIO) · J2 (Flechas + ENTER)
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  const W = 480, H = 270;
+  const GROUND_Y = 240;
+  const NET_X = W / 2;
+  const NET_TOP = 148;
+  const NET_W = 8;
+
+  // --- AUDIO 8-BIT ---
+  let audioCtx = null;
+  let soundOn = true;
+  function ensureAudio() {
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function beep(freq, dur, type = 'square', vol = 0.06, slide = 0) {
+    if (!soundOn) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), audioCtx.currentTime + dur);
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  }
+  const sfx = {
+    hit: () => beep(340, 0.07, 'square', 0.07, 150),
+    pass: () => beep(280, 0.07, 'triangle', 0.07, 110),
+    spike: () => beep(540, 0.14, 'sawtooth', 0.09, -300),
+    jump: () => beep(220, 0.09, 'triangle', 0.06, 180),
+    net: () => beep(140, 0.08, 'square', 0.05, -40),
+    score: () => { beep(440, 0.08, 'square', 0.06); setTimeout(() => beep(660, 0.14, 'square', 0.06), 80); },
+    lose: () => { beep(240, 0.12, 'sawtooth', 0.06); setTimeout(() => beep(160, 0.22, 'sawtooth', 0.06), 110); },
+    win: () => [523,659,784,1046,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,0.14,'square',0.07),i*110))
+  };
+
+  document.getElementById('btn-sound').onclick = (e) => {
+    soundOn = !soundOn;
+    e.target.textContent = `SONIDO: ${soundOn ? 'ON' : 'OFF'}`;
+  };
+
+  // --- ESTADO GLOBAL ---
+  const STATE = { MENU: 0, PLAY: 1, POINT: 2, SETOVER: 3, MATCHOVER: 4 };
+  let state = STATE.MENU;
+  let mode = 1; // 1 = 1P vs IA, 2 = 2P
+  let playerTeam = 0; // 0 = Equipo Sol (izq), 1 = Equipo Playa (der)
+  let menuRow = 0;
+
+  let scores = [0, 0];
+  let setsWon = [0, 0];
+  let currentSet = 1;
+  let servingTeam = 0;
+  let servingCatIdx = 0;
+  let touches = [0, 0];
+  let lastTouchTeam = -1;
+  let pointTimer = 0;
+  let bannerText = '';
+  let bannerSub = '';
+  let hitstop = 0;
+  let shake = 0;
+  let activeCatIdx = [0, 2];
+  let rallyCount = 0;
+
+  let popups = [];
+  function spawnPopup(x, y, text, color = '#fff6d6') {
+    popups.push({ x, y, text, color, life: 0.78 });
+  }
+
+  let particles = [];
+  function spawnParticles(x, y, color, count = 8, speed = 90) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = 25 + Math.random() * speed;
+      particles.push({
+        x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 24,
+        life: 0.25 + Math.random() * 0.35, color, size: 2 + Math.floor(Math.random() * 2)
+      });
+    }
+  }
+  function spawnConfetti() {
+    const cols = ['#ff6b6b','#ffd97d','#72efdd','#fff6d6','#9b5de5','#00bbf9'];
+    for (let i = 0; i < 42; i++) {
+      particles.push({
+        x: Math.random() * W, y: -10 - Math.random() * 40,
+        vx: (Math.random() - 0.5) * 45, vy: 35 + Math.random() * 45,
+        life: 2.2 + Math.random() * 1.5, color: cols[i % cols.length], size: 3
+      });
+    }
+  }
+
+  let ballTrail = [];
+  const gulls = [
+    { x: 60, y: 40, speed: 18, phase: 0 },
+    { x: 290, y: 56, speed: 14, phase: 1.7 },
+    { x: 420, y: 32, speed: 22, phase: 3.1 }
+  ];
+
+  const ball = {
+    x: 110, y: 120, vx: 0, vy: 0, r: 8, rot: 0,
+    inPlay: false, heldBy: null, serveTimer: 0, lastHitCooldown: 0,
+    isSpiked: false
+  };
+
+  // Gatos más altos y atléticos (60px de altura visual)
+  const cats = [
+    { id: 0, name: 'GATITO',  team: 0, role: 'front', x: 152, y: GROUND_Y, vx: 0, vy: 0, facing: 1, coyote: 0, jbuf: 0, anim: 0, hitAnim: 0, hitCooldown: 0, mood: 'normal', aiTimer: 0, aiError: 0 },
+    { id: 1, name: 'ROLO',    team: 0, role: 'back',  x: 68,  y: GROUND_Y, vx: 0, vy: 0, facing: 1, coyote: 0, jbuf: 0, anim: 0, hitAnim: 0, hitCooldown: 0, mood: 'normal', aiTimer: 0, aiError: 0 },
+    { id: 2, name: 'ARTEMIS', team: 1, role: 'front', x: 328, y: GROUND_Y, vx: 0, vy: 0, facing: -1, coyote: 0, jbuf: 0, anim: 0, hitAnim: 0, hitCooldown: 0, mood: 'normal', aiTimer: 0, aiError: 0 },
+    { id: 3, name: 'VACO',    team: 1, role: 'back',  x: 412, y: GROUND_Y, vx: 0, vy: 0, facing: -1, coyote: 0, jbuf: 0, anim: 0, hitAnim: 0, hitCooldown: 0, mood: 'normal', aiTimer: 0, aiError: 0 }
+  ];
+
+  // --- CONTROLES ---
+  const keys = {};
+  const justPressed = {};
+  window.addEventListener('keydown', (e) => {
+    const k = e.code;
+    if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','Tab'].includes(k)) e.preventDefault();
+    ensureAudio();
+    if (!keys[k]) justPressed[k] = true;
+    keys[k] = true;
+    if (state === STATE.MENU) handleMenuKey(k);
+    else if (state === STATE.SETOVER && (k === 'Space' || k === 'Enter')) startNextSet();
+    else if (state === STATE.MATCHOVER && (k === 'Space' || k === 'Enter')) goMenu();
+  });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  const touchMap = { left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowUp', hit: 'Space', switch: 'KeyQ' };
+  document.querySelectorAll('.t-btn').forEach(btn => {
+    const code = touchMap[btn.dataset.key];
+    const down = (e) => {
+      e.preventDefault(); ensureAudio();
+      btn.classList.add('pressed');
+      if (!keys[code]) justPressed[code] = true;
+      keys[code] = true;
+      if (state === STATE.SETOVER && code === 'Space') startNextSet();
+      else if (state === STATE.MATCHOVER && code === 'Space') goMenu();
+    };
+    const up = (e) => { e.preventDefault(); btn.classList.remove('pressed'); keys[code] = false; };
+    btn.addEventListener('touchstart', down, { passive: false });
+    btn.addEventListener('touchend', up, { passive: false });
+    btn.addEventListener('touchcancel', up, { passive: false });
+    btn.addEventListener('mousedown', down);
+    btn.addEventListener('mouseup', up);
+    btn.addEventListener('mouseleave', up);
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    ensureAudio();
+    const rect = canvas.getBoundingClientRect();
+    const mx = (e.clientX - rect.left) * (W / rect.width);
+    const my = (e.clientY - rect.top) * (H / rect.height);
+    if (state === STATE.MENU) {
+      if (my >= 98 && my <= 124) { mode = (mx < W/2) ? 1 : 2; sfx.hit(); }
+      else if (mode === 1 && my >= 138 && my <= 164) { playerTeam = (mx < W/2) ? 0 : 1; sfx.hit(); }
+      else if (my >= 178 && my <= 212) { startMatch(); }
+    } else if (state === STATE.SETOVER) {
+      startNextSet();
+    } else if (state === STATE.MATCHOVER) {
+      goMenu();
+    }
+  });
+
+  document.getElementById('btn-menu').onclick = goMenu;
+
+  function goMenu() { state = STATE.MENU; sfx.net(); }
+
+  function handleMenuKey(k) {
+    if (k === 'ArrowUp' || k === 'KeyW') { menuRow = (menuRow + 2) % 3; if (mode === 2 && menuRow === 1) menuRow = 0; sfx.net(); }
+    if (k === 'ArrowDown' || k === 'KeyS') { menuRow = (menuRow + 1) % 3; if (mode === 2 && menuRow === 1) menuRow = 2; sfx.net(); }
+    if (k === 'ArrowLeft' || k === 'KeyA' || k === 'ArrowRight' || k === 'KeyD') {
+      if (menuRow === 0) { mode = mode === 1 ? 2 : 1; sfx.hit(); }
+      else if (menuRow === 1 && mode === 1) { playerTeam = playerTeam === 0 ? 1 : 0; sfx.hit(); }
+    }
+    if (k === 'Space' || k === 'Enter') {
+      if (menuRow === 0) mode = mode === 1 ? 2 : 1;
+      else if (menuRow === 1 && mode === 1) playerTeam = playerTeam === 0 ? 1 : 0;
+      else startMatch();
+    }
+  }
+
+  function startMatch() {
+    scores = [0, 0];
+    setsWon = [0, 0];
+    currentSet = 1;
+    servingTeam = 0;
+    activeCatIdx = [0, 2];
+    sfx.score();
+    setupServe();
+  }
+
+  function startNextSet() {
+    currentSet++;
+    scores = [0, 0];
+    servingTeam = (currentSet % 2 === 1) ? 0 : 1;
+    sfx.score();
+    setupServe();
+  }
+
+  function resetPositions() {
+    cats[0].x = 152; cats[0].y = GROUND_Y; cats[0].vx = 0; cats[0].vy = 0; cats[0].facing = 1; cats[0].mood = 'normal';
+    cats[1].x = 68;  cats[1].y = GROUND_Y; cats[1].vx = 0; cats[1].vy = 0; cats[1].facing = 1; cats[1].mood = 'normal';
+    cats[2].x = 328; cats[2].y = GROUND_Y; cats[2].vx = 0; cats[2].vy = 0; cats[2].facing = -1; cats[2].mood = 'normal';
+    cats[3].x = 412; cats[3].y = GROUND_Y; cats[3].vx = 0; cats[3].vy = 0; cats[3].facing = -1; cats[3].mood = 'normal';
+  }
+
+  function setupServe() {
+    state = STATE.PLAY;
+    resetPositions();
+    touches = [0, 0];
+    lastTouchTeam = -1;
+    rallyCount = 0;
+    ballTrail = [];
+    ball.isSpiked = false;
+    servingCatIdx = servingTeam === 0 ? 1 : 3;
+    const sc = cats[servingCatIdx];
+    activeCatIdx[servingTeam] = servingCatIdx;
+    ball.heldBy = servingCatIdx;
+    ball.inPlay = false;
+    ball.vx = 0; ball.vy = 0;
+    ball.x = sc.x + sc.facing * 18;
+    ball.y = sc.y - 40;
+    ball.serveTimer = 0.85;
+    ball.lastHitCooldown = 0;
+  }
+
+  function awardPoint(team, reason) {
+    if (state !== STATE.PLAY) return;
+    scores[team]++;
+    servingTeam = team;
+    state = STATE.POINT;
+    pointTimer = 1.25;
+    bannerText = `PUNTO ${team === 0 ? 'EQUIPO SOL' : 'EQUIPO PLAYA'}!`;
+    bannerSub = reason || '';
+    cats.forEach(c => c.mood = (c.team === team) ? 'happy' : 'sad');
+    spawnConfetti();
+
+    if (mode === 1) {
+      if (team === playerTeam) sfx.score(); else sfx.lose();
+    } else sfx.score();
+
+    const sA = scores[team], sB = scores[1 - team];
+    if ((sA >= 15 && sA - sB >= 2) || sA >= 21) {
+      setsWon[team]++;
+      state = STATE.SETOVER;
+      bannerText = `SET ${currentSet}: ${team === 0 ? 'EQUIPO SOL' : 'EQUIPO PLAYA'}`;
+      bannerSub = `SETS ${setsWon[0]} - ${setsWon[1]}  ·  PULSÁ ESPACIO`;
+      if (setsWon[team] >= 2) {
+        state = STATE.MATCHOVER;
+        if (mode === 1) {
+          bannerText = (team === playerTeam) ? '¡VICTORIA!' : 'DERROTA';
+          bannerSub = `${team === 0 ? 'EQUIPO SOL' : 'EQUIPO PLAYA'} GANA ${setsWon[0]}-${setsWon[1]}  ·  ESPACIO: MENÚ`;
+        } else {
+          bannerText = `¡GANA ${team === 0 ? 'EQUIPO SOL' : 'EQUIPO PLAYA'}!`;
+          bannerSub = `SETS ${setsWon[0]}-${setsWon[1]}  ·  ESPACIO: MENÚ`;
+        }
+        sfx.win();
+      }
+    }
+  }
+
+  // --- FÍSICA ARCADE MEJORADA (fácil de leer, muy responsiva) ---
+  const GRAV_CAT = 610;
+  const GRAV_BALL = 310; // Más tiempo en el aire para armar jugadas
+  const JUMP_VEL = -255;
+  const MOVE_SPEED = 162;
+
+  function predictLandingX() {
+    if (!ball.inPlay || ball.heldBy !== null) return ball.x;
+    let x = ball.x, y = ball.y, vx = ball.vx, vy = ball.vy;
+    const step = 1 / 60;
+    for (let i = 0; i < 220; i++) {
+      vy += GRAV_BALL * step;
+      x += vx * step;
+      y += vy * step;
+      if (x < ball.r) { x = ball.r; vx = -vx * 0.72; }
+      if (x > W - ball.r) { x = W - ball.r; vx = -vx * 0.72; }
+      if (y >= GROUND_Y - ball.r) return x;
+    }
+    return x;
+  }
+
+  function performServe(cat) {
+    ball.heldBy = null;
+    ball.inPlay = true;
+    ball.isSpiked = false;
+    const dir = cat.team === 0 ? 1 : -1;
+    // Arco limpio que siempre supera la red
+    ball.vx = dir * (118 + Math.random() * 20);
+    ball.vy = -210 - Math.random() * 14;
+    ball.lastHitCooldown = 0.24;
+    cat.hitAnim = 0.24;
+    cat.hitCooldown = 0.24;
+    lastTouchTeam = cat.team;
+    touches = [0, 0];
+    touches[cat.team] = 1;
+    rallyCount = 1;
+    sfx.hit();
+    spawnPopup(cat.x, cat.y - 68, '¡SAQUE!', '#ffd97d');
+    spawnParticles(ball.x, ball.y, '#fff6d6', 8, 75);
+  }
+
+  function hitBall(cat, dirInput, isJumpHit) {
+    const dir = cat.team === 0 ? 1 : -1;
+    ball.heldBy = null;
+    ball.inPlay = true;
+    ball.lastHitCooldown = 0.20;
+    cat.hitAnim = 0.24;
+    cat.hitCooldown = 0.24;
+    rallyCount++;
+
+    if (lastTouchTeam === cat.team) touches[cat.team]++;
+    else { touches[0] = 0; touches[1] = 0; touches[cat.team] = 1; lastTouchTeam = cat.team; }
+
+    if (touches[cat.team] > 3) {
+      sfx.net();
+      awardPoint(1 - cat.team, '4 TOQUES!');
+      return;
+    }
+
+    const pushingForward = (dirInput * dir) > 0;
+    const mate = cats.find(c => c.team === cat.team && c.id !== cat.id);
+    const spike = isJumpHit && (pushingForward || cat.y < GROUND_Y - 14);
+
+    if (spike) {
+      // Remate potente al campo rival
+      ball.vx = dir * (185 + Math.random() * 24);
+      ball.vy = -58 + (Math.random() * 16);
+      ball.isSpiked = true;
+      hitstop = 0.045;
+      shake = 5;
+      sfx.spike();
+      spawnPopup(ball.x, ball.y - 20, '¡REMATE!', '#ff6b6b');
+      spawnParticles(ball.x, ball.y, '#ff6b6b', 14, 130);
+    } else if (touches[cat.team] === 1 && !pushingForward && mate) {
+      // Primer toque sin empujar adelante: ¡pase al compañero!
+      const dx = mate.x - ball.x;
+      ball.vx = Math.max(-95, Math.min(95, dx * 1.15));
+      ball.vy = -215;
+      ball.isSpiked = false;
+      sfx.pass();
+      spawnPopup(ball.x, ball.y - 18, '¡PASE!', '#ffd97d');
+      spawnParticles(ball.x, ball.y, '#ffd97d', 7, 75);
+    } else if (pushingForward) {
+      // Ataque tenso cruzando la red
+      ball.vx = dir * (128 + Math.random() * 22);
+      ball.vy = -182 - Math.random() * 14;
+      ball.isSpiked = false;
+      hitstop = 0.02;
+      sfx.hit();
+      spawnPopup(ball.x, ball.y - 18, '¡GOLPE!', '#ffd97d');
+      spawnParticles(ball.x, ball.y, '#ffd97d', 7, 80);
+    } else {
+      // Globo alto defensivo al otro lado
+      ball.vx = dir * (88 + Math.random() * 24);
+      ball.vy = -232 - Math.random() * 12;
+      ball.isSpiked = false;
+      sfx.hit();
+      spawnPopup(ball.x, ball.y - 18, '¡GLOBO!', '#72efdd');
+      spawnParticles(ball.x, ball.y, '#72efdd', 6, 70);
+    }
+  }
+
+  function isHumanControlled(cat) {
+    if (mode === 2) return cat.id === activeCatIdx[cat.team];
+    return cat.team === playerTeam && cat.id === activeCatIdx[playerTeam];
+  }
+
+  function autoSwitchHumanToNearest(landX) {
+    if (mode !== 1) return;
+    const onMySide = (playerTeam === 0) ? (landX < NET_X + 8) : (landX > NET_X - 8);
+    if (!onMySide || !ball.inPlay || ball.heldBy !== null) return;
+    const cA = cats[playerTeam * 2];
+    const cB = cats[playerTeam * 2 + 1];
+    const dA = Math.abs(cA.x - landX);
+    const dB = Math.abs(cB.x - landX);
+    const active = activeCatIdx[playerTeam];
+    if (active === cA.id && dB + 28 < dA) activeCatIdx[playerTeam] = cB.id;
+    else if (active === cB.id && dA + 28 < dB) activeCatIdx[playerTeam] = cA.id;
+  }
+
+  function updateCat(cat, dt, landX) {
+    const minX = cat.team === 0 ? 22 : NET_X + NET_W / 2 + 18;
+    const maxX = cat.team === 0 ? NET_X - NET_W / 2 - 18 : W - 22;
+    let move = 0, wantJump = false, wantHit = false;
+
+    if (cat.hitCooldown > 0) cat.hitCooldown -= dt;
+
+    if (isHumanControlled(cat)) {
+      if (mode === 1) {
+        if (keys.KeyA || keys.ArrowLeft) move -= 1;
+        if (keys.KeyD || keys.ArrowRight) move += 1;
+        if (justPressed.KeyW || justPressed.ArrowUp) wantJump = true;
+        if (justPressed.Space || justPressed.Enter) wantHit = true;
+      } else {
+        if (cat.team === 0) {
+          if (keys.KeyA) move -= 1;
+          if (keys.KeyD) move += 1;
+          if (justPressed.KeyW) wantJump = true;
+          if (justPressed.Space || justPressed.KeyF) wantHit = true;
+        } else {
+          if (keys.ArrowLeft) move -= 1;
+          if (keys.ArrowRight) move += 1;
+          if (justPressed.ArrowUp) wantJump = true;
+          if (justPressed.Enter || justPressed.ShiftRight) wantHit = true;
+        }
+      }
+    } else {
+      cat.aiTimer -= dt;
+      if (cat.aiTimer <= 0) {
+        cat.aiTimer = 0.24 + Math.random() * 0.2;
+        cat.aiError = (Math.random() - 0.5) * 28;
+      }
+      const ballOnMySide = (cat.team === 0) ? (landX < NET_X + 10) : (landX > NET_X - 10);
+      const mate = cats.find(c => c.team === cat.team && c.id !== cat.id);
+      const targetHome = cat.team === 0
+        ? (cat.role === 'front' ? 156 : 72)
+        : (cat.role === 'front' ? 324 : 408);
+
+      let targetX = targetHome;
+      if (ball.heldBy === cat.id) {
+        ball.serveTimer -= dt;
+        if (ball.serveTimer <= 0) performServe(cat);
+      } else if (ball.inPlay && ballOnMySide) {
+        const myDist = Math.abs(cat.x - landX);
+        const mateDist = Math.abs(mate.x - landX);
+        const iChase = (myDist <= mateDist + 6) && (!isHumanControlled(mate));
+        if (iChase) {
+          targetX = landX + cat.aiError;
+          if (ball.y < cat.y - 44 && Math.abs(ball.x - cat.x) < 28 && ball.vy > -35 && cat.y >= GROUND_Y - 1) {
+            if (Math.random() < 0.68) wantJump = true;
+          }
+          if (Math.abs(ball.x - cat.x) < 30 && Math.abs(ball.y - (cat.y - 34)) < 34 && ball.lastHitCooldown <= 0) {
+            // Falible para que se pueda ganar o perder de verdad
+            if (Math.random() < 0.85) wantHit = true;
+          }
+        } else {
+          targetX = targetHome;
+        }
+      }
+
+      targetX = Math.max(minX, Math.min(maxX, targetX));
+      if (Math.abs(targetX - cat.x) > 8) move = Math.sign(targetX - cat.x);
+    }
+
+    const targetVx = move * MOVE_SPEED;
+    cat.vx += (targetVx - cat.vx) * Math.min(1, dt * 20);
+    if (Math.abs(move) > 0) cat.facing = move;
+    cat.x += cat.vx * dt;
+    if (cat.x < minX) { cat.x = minX; cat.vx = 0; }
+    if (cat.x > maxX) { cat.x = maxX; cat.vx = 0; }
+
+    if (cat.y >= GROUND_Y && Math.abs(cat.vx) > 65 && Math.random() < 0.25) {
+      particles.push({
+        x: cat.x - cat.facing * 8, y: GROUND_Y - 2,
+        vx: -cat.facing * (12 + Math.random() * 18), vy: -10 - Math.random() * 15,
+        life: 0.22, color: '#e6be78', size: 2
+      });
+    }
+
+    if (cat.y >= GROUND_Y) cat.coyote = 0.09; else cat.coyote -= dt;
+    if (wantJump) cat.jbuf = 0.09; else cat.jbuf -= dt;
+    if (cat.jbuf > 0 && cat.coyote > 0) {
+      cat.vy = JUMP_VEL;
+      cat.jbuf = 0; cat.coyote = 0;
+      sfx.jump();
+      spawnParticles(cat.x, GROUND_Y, '#f5d08a', 4, 40);
+    }
+
+    cat.vy += GRAV_CAT * dt;
+    cat.y += cat.vy * dt;
+    if (cat.y >= GROUND_Y) { cat.y = GROUND_Y; cat.vy = 0; }
+
+    if (Math.abs(cat.vx) > 15 && cat.y >= GROUND_Y) cat.anim += dt * 12;
+    if (cat.hitAnim > 0) cat.hitAnim -= dt;
+
+    if (ball.heldBy === cat.id && wantHit) {
+      performServe(cat);
+      return;
+    }
+
+    if (ball.inPlay && ball.heldBy === null && ball.lastHitCooldown <= 0 && cat.hitCooldown <= 0) {
+      const dx = ball.x - cat.x;
+      const dy = ball.y - (cat.y - 34);
+      const dist = Math.hypot(dx, dy);
+      if (wantHit && dist < 44) {
+        hitBall(cat, move, cat.y < GROUND_Y - 2);
+      } else if (dist < 24 && isHumanControlled(cat) && ball.vy > 0) {
+        hitBall(cat, move, cat.y < GROUND_Y - 2);
+      }
+    }
+  }
+
+  function update(dt) {
+    for (const g of gulls) {
+      g.x -= g.speed * dt;
+      if (g.x < -20) { g.x = W + 20; g.y = 26 + Math.random() * 44; }
+    }
+
+    if (hitstop > 0) { hitstop -= dt; return; }
+    if (shake > 0) shake = Math.max(0, shake - dt * 22);
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 190 * dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const pop = popups[i];
+      pop.life -= dt;
+      pop.y -= 26 * dt;
+      if (pop.life <= 0) popups.splice(i, 1);
+    }
+
+    if (state === STATE.POINT) {
+      pointTimer -= dt;
+      if (pointTimer <= 0) setupServe();
+      return;
+    }
+    if (state !== STATE.PLAY) return;
+
+    if (justPressed.KeyQ || justPressed.Tab) {
+      const t = mode === 1 ? playerTeam : 0;
+      activeCatIdx[t] = (activeCatIdx[t] === (t * 2)) ? (t * 2 + 1) : (t * 2);
+      sfx.net();
+    }
+    if (mode === 2 && justPressed.Slash) {
+      activeCatIdx[1] = activeCatIdx[1] === 2 ? 3 : 2;
+      sfx.net();
+    }
+
+    if (ball.lastHitCooldown > 0) ball.lastHitCooldown -= dt;
+    const landX = predictLandingX();
+    autoSwitchHumanToNearest(landX);
+
+    for (const c of cats) updateCat(c, dt, landX);
+
+    if (ball.heldBy !== null) {
+      const sc = cats[ball.heldBy];
+      ball.x = sc.x + sc.facing * 18;
+      ball.y = sc.y - 40;
+      ballTrail = [];
+    } else if (ball.inPlay) {
+      ballTrail.push({ x: ball.x, y: ball.y, spiked: ball.isSpiked });
+      if (ballTrail.length > 7) ballTrail.shift();
+
+      ball.vy += GRAV_BALL * dt;
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+      ball.rot += ball.vx * dt * 0.04;
+
+      if (ball.x < ball.r) { ball.x = ball.r; ball.vx = Math.abs(ball.vx) * 0.78; sfx.net(); }
+      if (ball.x > W - ball.r) { ball.x = W - ball.r; ball.vx = -Math.abs(ball.vx) * 0.78; sfx.net(); }
+
+      if (ball.y + ball.r > NET_TOP && ball.x + ball.r > NET_X - NET_W / 2 && ball.x - ball.r < NET_X + NET_W / 2) {
+        if (ball.y < NET_TOP + 6 && ball.vy > 0) {
+          ball.y = NET_TOP - ball.r;
+          ball.vy = -Math.abs(ball.vy) * 0.65;
+          sfx.net();
+        } else {
+          if (ball.x < NET_X) { ball.x = NET_X - NET_W / 2 - ball.r; ball.vx = -Math.abs(ball.vx) * 0.72; }
+          else { ball.x = NET_X + NET_W / 2 + ball.r; ball.vx = Math.abs(ball.vx) * 0.72; }
+          sfx.net();
+        }
+      }
+
+      if (ball.y >= GROUND_Y - ball.r) {
+        ball.y = GROUND_Y - ball.r;
+        ball.inPlay = false;
+        spawnParticles(ball.x, GROUND_Y, '#f5d08a', 12, 95);
+        const pointTo = ball.x < NET_X ? 1 : 0;
+        awardPoint(pointTo, 'PICÓ EN LA ARENA');
+      }
+    }
+  }
+
+  // --- DIBUJO ESCENARIO ---
+  function px(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+
+  function drawPalmTree(x, baseY, flip = 1) {
+    for (let i = 0; i < 8; i++) {
+      px(x + flip * (i * 1.4), baseY - i * 9, 7, 10, i % 2 === 0 ? '#7a4f2b' : '#966339');
+      px(x + flip * (i * 1.4) + 5, baseY - i * 9, 2, 10, '#5a391e');
+    }
+    const tx = x + flip * 10, ty = baseY - 70;
+    const sway = Math.sin(performance.now() / 600 + x) * 2;
+    px(tx - 24, ty - 2 + sway, 24, 5, '#2d9348');
+    px(tx - 28, ty + 2 + sway, 12, 4, '#227438');
+    px(tx + 4, ty - 4 + sway, 26, 5, '#3cb35a');
+    px(tx + 20, ty + 1 + sway, 14, 4, '#2d9348');
+    px(tx - 16, ty - 10 - sway * 0.5, 22, 4, '#4fd170');
+    px(tx - 2, ty + 4, 8, 5, '#5a391e');
+  }
+
+  function drawUmbrella(x, y, col1, col2) {
+    px(x + 12, y - 34, 3, 34, '#6b4f35');
+    px(x, y - 34, 27, 6, col1);
+    px(x + 4, y - 38, 19, 4, col2);
+    px(x + 9, y - 41, 9, 3, col1);
+    px(x + 12, y - 43, 3, 2, '#fff6d6');
+    px(x + 7, y - 34, 4, 6, col2);
+    px(x + 16, y - 34, 4, 6, col2);
+  }
+
+  function drawBackground() {
+    px(0, 0, W, 38, '#2882f2');
+    px(0, 38, W, 38, '#3b9eff');
+    px(0, 76, W, 36, '#5ec8ff');
+    px(0, 112, W, 34, '#8ee0ff');
+    px(0, 138, W, 10, '#c6f1ff');
+
+    px(382, 16, 46, 46, 'rgba(255,230,109,0.28)');
+    px(388, 22, 34, 34, '#ffe66d');
+    px(392, 18, 26, 42, '#ffe66d');
+    px(384, 26, 42, 26, '#ffe66d');
+    px(394, 28, 22, 22, '#fff8c2');
+
+    drawCloud(56, 32, 1);
+    drawCloud(206, 22, 1.2);
+    drawCloud(312, 42, 0.8);
+
+    for (const g of gulls) {
+      const flap = Math.sin(performance.now() / 180 + g.phase) > 0;
+      const gx = Math.round(g.x), gy = Math.round(g.y);
+      px(gx, gy, 2, 2, '#1f2d3d');
+      px(gx - 3, gy + (flap ? -2 : 1), 3, 2, '#ffffff');
+      px(gx + 2, gy + (flap ? -2 : 1), 3, 2, '#ffffff');
+    }
+
+    px(0, 146, W, 12, '#005f99');
+    px(0, 158, W, 14, '#0077b6');
+    px(0, 172, W, 10, '#0096c7');
+    px(0, 182, W, 6, '#90e0ef');
+    const t = Math.floor(performance.now() / 320);
+    for (let i = 0; i < 14; i++) {
+      px((i * 40 + (t % 2) * 14) % W, 154, 18, 2, '#caf0f8');
+      px((i * 36 + ((t + 1) % 2) * 12) % W, 168, 14, 2, '#ffffff');
+      px((i * 32 + (t % 3) * 8) % W, 182, 16, 2, '#ffffff');
+    }
+
+    px(0, 186, W, 54, '#f4c97d');
+    px(0, 240, W, 30, '#d9a455');
+    px(0, 238, W, 2, '#e8bc6c');
+    for (let i = 0; i < 36; i++) {
+      px((i * 19 + 5) % W, 194 + (i % 5) * 8, 3, 2, i % 2 === 0 ? '#e3b261' : '#ffe2a6');
+    }
+    px(44, 250, 4, 2, '#fff6d6'); px(45, 249, 2, 1, '#ff9aa2');
+    px(390, 254, 5, 2, '#c28d40');
+
+    drawUmbrella(26, 200, '#ff6b6b', '#fff6d6');
+    drawUmbrella(426, 200, '#00b4d8', '#ffd97d');
+    drawPalmTree(4, 204, 1);
+    drawPalmTree(468, 204, -1);
+
+    px(18, GROUND_Y, W - 36, 3, '#fff6d6');
+    px(18, GROUND_Y - 2, 3, 6, '#fff6d6');
+    px(W - 21, GROUND_Y - 2, 3, 6, '#fff6d6');
+    px(NET_X - 18, GROUND_Y, 2, 4, '#ffd97d');
+    px(NET_X + 16, GROUND_Y, 2, 4, '#72efdd');
+
+    px(NET_X - 3, NET_TOP - 6, 6, GROUND_Y - NET_TOP + 8, '#5c4b3b');
+    px(NET_X - 1, NET_TOP - 6, 2, GROUND_Y - NET_TOP + 8, '#8a725c');
+    px(NET_X - 4, NET_TOP, NET_W, GROUND_Y - NET_TOP, '#261e30');
+    for (let y = NET_TOP + 4; y < GROUND_Y; y += 6) {
+      px(NET_X - 3, y, 6, 1, '#fff6d6');
+    }
+    px(NET_X - 2, NET_TOP, 1, GROUND_Y - NET_TOP, '#d8d0f0');
+    px(NET_X + 1, NET_TOP, 1, GROUND_Y - NET_TOP, '#d8d0f0');
+    px(NET_X - 4, NET_TOP, NET_W, 3, '#ff6b6b');
+    px(NET_X - 4, NET_TOP + 3, NET_W, 1, '#fff6d6');
+  }
+
+  function drawCloud(x, y, s = 1) {
+    px(x, y, 36 * s, 10 * s, '#ffffff');
+    px(x + 6 * s, y - 6 * s, 22 * s, 8 * s, '#ffffff');
+    px(x + 4 * s, y + 8 * s, 28 * s, 3 * s, '#d8f3ff');
+  }
+
+  // --- GATOS ALTOS (60px) CON PIXEL-ART 20x30 DETALLADO ---
+  const P = 2; // 20*2 = 40px ancho, 30*2 = 60px alto
+  function drawGrid(grid, palette, ox, oy) {
+    for (let r = 0; r < grid.length; r++) {
+      const row = grid[r];
+      for (let c = 0; c < row.length; c++) {
+        const ch = row[c];
+        if (ch === '.' || !palette[ch]) continue;
+        ctx.fillStyle = palette[ch];
+        ctx.fillRect((c + ox) * P, (r + oy) * P, P, P);
+      }
+    }
+  }
+
+  // Cabeza + torso atlético + piernas largas + zapatillas/patitas
+  const SPRITE_TALL = [
+    "...OO..........OO...",
+    "..OBBO........OBBO..",
+    "..OBPBO......OBPBO..",
+    ".OBPPBBOOOOOOBBPPBO.",
+    ".OBBBBDLLLLLLDBBBBO.",
+    ".OBBBLDLLLLLDLLBBBO.",
+    ".OBBBLDLDDDLDLLBBBO.",
+    ".OBBBLLLLLLLLLLBBBO.",
+    ".OBBLWEKSLWEKSLLBBO.",
+    ".OBBLWEELLWEELWLBBO.",
+    ".OBBWWWWWNWWWWWBBBO.",
+    "WWBBWWWWWWWWWWWWBBWW",
+    "..OBBWWWWWWWWWWBBO..",
+    "...OOBWWWWWWWWBOO...",
+    "..OOBBBWWWWWWBBBOO..",
+    ".OBBBBLWWWWWWLBBBBO.",
+    ".OBB.BLWWWWWWLB.BBO.",
+    ".OBB.BLWWWWWWLB.BBO.",
+    ".OWW.BBLWWWWLBB.WWO.",
+    ".OOO.BBLWWWWLBB.OOO.",
+    ".....BBBBBBBBBB.....",
+    ".....OHHHHHHHHO.....",
+    ".....OHAAYYAAHO.....",
+    ".....OHHHHHHHHO.....",
+    ".....OOHH..HHOO.....",
+    "......OBO..OBO......",
+    "......OBO..OBO......",
+    "......OBO..OBO......",
+    ".....OBBO..OBBO.....",
+    ".....OWWO..OWWO....."
+  ];
+
+  // VACO: blanco y negro (sin barba negra), short de playa a rayas turquesa, coral y blanco
+  const SPRITE_VACO_TALL = [
+    "...OO..........OO...",
+    "..OBBO........OBBO..",
+    "..OBPBO......OBPBO..",
+    ".OBPPBBOOOOOOBBPPBO.",
+    ".OBBBBBBBBBBBBBBBBO.",
+    ".OBBBBBBBBBBBBBBBBO.",
+    ".OBBBBBBWWBBBBBBBBO.",
+    ".OBBBBBWWWWBBBBBBBO.",
+    ".OBBWWEKSBWWBKSWBBO.",
+    ".OBBWWEEWWBWEELWBBO.",
+    ".OBBWWWWWNWWWWWBBBO.",
+    "WWBBWWWWWWWWWWWWBBWW",
+    "..OBBWWWWWWWWWWBBO..",
+    "...OOBWWWWWWWWBOO...",
+    "..OOWWWWWWWWWWWWOO..",
+    ".OWWW.WWWWBBWWWW.WWO",
+    ".OWWW.WWWBBBBWWW.WWO",
+    ".OBB..WWWBBBBWW..BBO",
+    ".OWW..WWWWWWWW...WWO",
+    ".OOO..WWWWWWWW...OOO",
+    ".....OHAAYCCYAAO....",
+    ".....OHAAHCCAAHO....",
+    ".....OHAAHCCAAHO....",
+    ".....OHHAAHHAAHO....",
+    ".....OOHH..HHOO.....",
+    "......OWO..OWO......",
+    "......OWO..OWO......",
+    "......OWO..OWO......",
+    ".....OWWO..OWWO.....",
+    ".....OWWO..OWWO....."
+  ];
+
+  const PALETTES = {
+    0: { // GATITO: gris y blanco, ojos verdes
+      O:'#1b1624', B:'#7f8a9c', D:'#586274', L:'#a2adbd', W:'#f5f7fa',
+      P:'#ffb3c1', E:'#2ec4b6', K:'#111118', S:'#ffffff', N:'#ff8fa3',
+      H:'#2ec4b6', A:'#1b8a7e', Y:'#ffd97d' // short deportivo turquesa
+    },
+    1: { // ROLO: naranja atigrado, ojos amarillos
+      O:'#24150d', B:'#f28c28', D:'#bd5200', L:'#ffa84c', W:'#ffe6c7',
+      P:'#ffc2a1', E:'#ffe600', K:'#1a1208', S:'#ffffff', N:'#ff7b89',
+      H:'#e63946', A:'#a4161a', Y:'#ffd97d' // short deportivo rojo
+    },
+    2: { // ARTEMIS: siamés tabby point (cuerpo crema marfil, cara clara, "M" gris topo, ojos azul hielo)
+      O:'#231d19', B:'#e8dfd0', D:'#8e8375', L:'#f7f2e8', W:'#fbf8f1',
+      P:'#e8b8b8', E:'#7ad7f0', K:'#10202e', S:'#ffffff', N:'#e5989b',
+      H:'#3a86ff', A:'#1d4e89', Y:'#ffffff' // short deportivo azul
+    },
+    3: { // VACO: blanco y negro (sin barba negra), ojos amarillos, short de playa a rayas
+      O:'#15131c', B:'#26262e', D:'#17171d', L:'#3d3d4a', W:'#f8f9fa',
+      P:'#ffb3c1', E:'#ffe600', K:'#111118', S:'#ffffff', N:'#ff9aa2',
+      H:'#00b4d8', A:'#ff6b6b', C:'#ffffff', Y:'#ffd97d'
+    }
+  };
+
+  function drawTail(c, wag) {
+    const pal = PALETTES[c.id];
+    const tx = -9 * P;
+    const ty = (-14 + wag) * P;
+    ctx.fillStyle = pal.O;
+    ctx.fillRect(tx - 2, ty - 2, 3 * P + 2, 7 * P + 2);
+    ctx.fillStyle = (c.id === 2) ? pal.D : pal.B;
+    ctx.fillRect(tx, ty, 2 * P, 6 * P);
+    if (c.id === 0) {
+      ctx.fillStyle = pal.W;
+      ctx.fillRect(tx, ty, 2 * P, 2 * P);
+    } else if (c.id === 1 || c.id === 2) {
+      ctx.fillStyle = pal.D;
+      ctx.fillRect(tx, ty + 2 * P, 2 * P, P);
+      ctx.fillRect(tx, ty + 4 * P, 2 * P, P);
+    }
+  }
+
+  function drawCat(c) {
+    const x = Math.round(c.x), y = Math.round(c.y);
+    const bob = (c.y >= GROUND_Y && Math.abs(c.vx) > 15) ? Math.sin(c.anim) * 2.5 : 0;
+    const isCtrl = isHumanControlled(c) && state === STATE.PLAY;
+    const wag = Math.round(Math.sin(performance.now() / 160 + c.id) * 1.4);
+    const stretchY = (c.y < GROUND_Y - 4) ? 1.05 : 1.0;
+    const squashX = (c.y < GROUND_Y - 4) ? 0.96 : 1.0;
+
+    // Sombra en arena
+    const hRatio = Math.max(0.35, 1 - (GROUND_Y - y) / 150);
+    px(x - 16 * hRatio, GROUND_Y - 1, 32 * hRatio, 4, 'rgba(60,35,10,0.35)');
+
+    // Flecha indicadora
+    if (isCtrl) {
+      const indCol = c.team === 0 ? '#ffd97d' : '#72efdd';
+      const arrowY = y - 70 + Math.sin(performance.now() / 140) * 2;
+      px(x - 5, arrowY, 10, 2, indCol);
+      px(x - 4, arrowY + 2, 8, 2, indCol);
+      px(x - 3, arrowY + 4, 6, 2, indCol);
+      px(x - 2, arrowY + 6, 4, 2, indCol);
+      px(x - 1, arrowY + 8, 2, 1, indCol);
+    }
+
+    ctx.save();
+    ctx.translate(x, y + bob);
+    ctx.scale(c.facing * squashX, stretchY);
+
+    drawTail(c, wag);
+
+    const sprite = (c.id === 3) ? SPRITE_VACO_TALL : SPRITE_TALL;
+    drawGrid(sprite, PALETTES[c.id], -10, -30);
+
+    // Brazo levantado en golpe/remate
+    if (c.hitAnim > 0) {
+      const pal = PALETTES[c.id];
+      ctx.fillStyle = pal.O;
+      ctx.fillRect(6 * P, -22 * P, 6 * P, 4 * P);
+      ctx.fillStyle = pal.W;
+      ctx.fillRect(7 * P, -21 * P, 4 * P, 2 * P);
+    }
+
+    // Ojitos felices al festejar un punto
+    if (c.mood === 'happy') {
+      const pal = PALETTES[c.id];
+      ctx.fillStyle = pal.W;
+      ctx.fillRect(-5 * P, -22 * P, 4 * P, 2 * P);
+      ctx.fillRect(1 * P, -22 * P, 4 * P, 2 * P);
+      ctx.fillStyle = pal.O;
+      ctx.fillRect(-5 * P, -21 * P, 3 * P, P);
+      ctx.fillRect(1 * P, -21 * P, 3 * P, P);
+    }
+
+    ctx.restore();
+  }
+
+  function drawBall() {
+    for (let i = 0; i < ballTrail.length; i++) {
+      const tr = ballTrail[i];
+      const a = (i + 1) / ballTrail.length;
+      const r = 3 + a * 4;
+      ctx.fillStyle = tr.spiked ? `rgba(255,107,107,${a * 0.45})` : `rgba(255,246,214,${a * 0.35})`;
+      ctx.fillRect(Math.round(tr.x - r/2), Math.round(tr.y - r/2), Math.round(r), Math.round(r));
+    }
+
+    if (ball.inPlay && ball.heldBy === null) {
+      const lx = predictLandingX();
+      const pulse = Math.sin(performance.now() / 70) > 0;
+      px(lx - 8, GROUND_Y - 1, 16, 3, pulse ? '#ff4d4d' : '#fff6d6');
+      px(lx - 3, GROUND_Y - 3, 6, 2, '#ff4d4d');
+    }
+    const sr = Math.max(3, 9 - (GROUND_Y - ball.y) * 0.03);
+    px(ball.x - sr, GROUND_Y - 1, sr * 2, 3, 'rgba(0,0,0,0.28)');
+
+    const bx = Math.round(ball.x), by = Math.round(ball.y);
+    px(bx - 7, by - 7, 14, 14, '#fff6d6');
+    px(bx - 8, by - 5, 16, 10, '#fff6d6');
+    px(bx - 5, by - 8, 10, 16, '#fff6d6');
+    px(bx - 6, by - 6, 5, 5, '#00b4d8');
+    px(bx + 1, by + 1, 5, 5, '#ff6b6b');
+    px(bx - 5, by + 2, 4, 3, '#ffd97d');
+    px(bx - 3, by - 6, 2, 2, '#ffffff');
+  }
+
+  function drawHUD() {
+    px(104, 6, 272, 28, 'rgba(20,16,33,0.88)');
+    ctx.strokeStyle = '#ffd97d'; ctx.lineWidth = 2;
+    ctx.strokeRect(104, 6, 272, 28);
+
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 10px monospace';
+    ctx.fillStyle = '#ffd97d';
+    ctx.fillText('SOL', 134, 17);
+    ctx.fillStyle = '#72efdd';
+    ctx.fillText('PLAYA', 346, 17);
+
+    ctx.font = 'bold 16px monospace';
+    ctx.fillStyle = '#fff6d6';
+    ctx.fillText(String(scores[0]).padStart(2,'0'), 182, 25);
+    ctx.fillText('-', 240, 25);
+    ctx.fillText(String(scores[1]).padStart(2,'0'), 298, 25);
+
+    ctx.font = 'bold 9px monospace';
+    ctx.fillStyle = '#b8b0d8';
+    ctx.fillText(`SET ${currentSet} (${setsWon[0]}-${setsWon[1]})`, 240, 14);
+
+    for (let i = 0; i < 3; i++) {
+      px(120 + i * 8, 24, 5, 5, i < touches[0] ? '#ffd97d' : '#3a3058');
+      px(334 + i * 8, 24, 5, 5, i < touches[1] ? '#72efdd' : '#3a3058');
+    }
+
+    if (rallyCount >= 4 && state === STATE.PLAY) {
+      ctx.font = 'bold 9px monospace';
+      ctx.fillStyle = '#ff6b6b';
+      ctx.fillText(`RALLY x${rallyCount}`, W / 2, 46);
+    }
+
+    if (ball.heldBy !== null && isHumanControlled(cats[ball.heldBy])) {
+      ctx.font = 'bold 10px monospace';
+      ctx.fillStyle = '#141021';
+      ctx.fillText('PULSÁ ESPACIO / GOLP PARA SACAR', W / 2 + 1, 56 + 1);
+      ctx.fillStyle = '#fff6d6';
+      ctx.fillText('PULSÁ ESPACIO / GOLP PARA SACAR', W / 2, 56);
+    }
+  }
+
+  function drawMenu() {
+    drawBackground();
+    px(0, 0, W, H, 'rgba(18,13,31,0.72)');
+
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 26px monospace';
+    ctx.fillStyle = '#120d1f';
+    ctx.fillText('GATOS AL VÓLEY', W/2 + 3, 52);
+    ctx.fillStyle = '#ffd97d';
+    ctx.fillText('GATOS AL VÓLEY', W/2, 49);
+    ctx.font = 'bold 11px monospace';
+    ctx.fillStyle = '#72efdd';
+    ctx.fillText('EDICIÓN ARCADE PRO · 3 SETS DE 15 PUNTOS', W/2, 72);
+
+    const sel0 = menuRow === 0;
+    drawButton(112, 98, 120, 26, '1 JUGADOR (IA)', mode === 1, sel0);
+    drawButton(248, 98, 120, 26, '2 JUGADORES', mode === 2, sel0);
+
+    if (mode === 1) {
+      const sel1 = menuRow === 1;
+      ctx.font = 'bold 9px monospace'; ctx.fillStyle = '#fff6d6';
+      ctx.fillText('ELEGÍ TU EQUIPO:', W/2, 134);
+      drawButton(84, 138, 150, 26, 'SOL: GATITO+ROLO', playerTeam === 0, sel1);
+      drawButton(246, 138, 150, 26, 'PLAYA: ARTEMIS+VACO', playerTeam === 1, sel1);
+    }
+
+    drawButton(175, 178, 130, 34, '¡JUGAR!', true, menuRow === 2, '#ff6b6b');
+
+    cats[0].x = 46; cats[0].y = 262; cats[0].facing = 1; drawCat(cats[0]);
+    cats[1].x = 96; cats[1].y = 262; cats[1].facing = 1; drawCat(cats[1]);
+    cats[2].x = 384; cats[2].y = 262; cats[2].facing = -1; drawCat(cats[2]);
+    cats[3].x = 434; cats[3].y = 262; cats[3].facing = -1; drawCat(cats[3]);
+    resetPositions();
+  }
+
+  function drawButton(x, y, w, h, label, active, focused, customBg) {
+    px(x, y, w, h, active ? (customBg || '#2e2152') : '#1c1530');
+    ctx.strokeStyle = focused ? '#fff6d6' : (active ? '#ffd97d' : '#554978');
+    ctx.lineWidth = focused ? 3 : 2;
+    ctx.strokeRect(x, y, w, h);
+    ctx.font = 'bold 10px monospace';
+    ctx.fillStyle = active ? '#fff6d6' : '#9c92b8';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, x + w/2, y + h/2 + 4);
+  }
+
+  function draw() {
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random()-0.5)*shake, (Math.random()-0.5)*shake);
+
+    if (state === STATE.MENU) {
+      drawMenu();
+      ctx.restore();
+      return;
+    }
+
+    drawBackground();
+    for (const c of cats) drawCat(c);
+    drawBall();
+
+    for (const p of particles) px(p.x, p.y, p.size, p.size, p.color);
+
+    for (const pop of popups) {
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#120d1f';
+      ctx.fillText(pop.text, pop.x + 1, pop.y + 1);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
+    }
+
+    drawHUD();
+
+    if (state === STATE.POINT || state === STATE.SETOVER || state === STATE.MATCHOVER) {
+      px(50, 96, W - 100, 58, 'rgba(18,13,31,0.92)');
+      ctx.strokeStyle = '#ffd97d'; ctx.lineWidth = 3;
+      ctx.strokeRect(50, 96, W - 100, 58);
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 18px monospace';
+      ctx.fillStyle = '#ffd97d';
+      ctx.fillText(bannerText, W/2, 122);
+      ctx.font = 'bold 10px monospace';
+      ctx.fillStyle = '#fff6d6';
+      ctx.fillText(bannerSub, W/2, 142);
+    }
+
+    ctx.restore();
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.033, (now - last) / 1000);
+    last = now;
+    update(dt);
+    draw();
+    for (const k in justPressed) justPressed[k] = false;
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

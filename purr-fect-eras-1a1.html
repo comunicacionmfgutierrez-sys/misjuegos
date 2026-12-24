@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Purr-fect Eras: La Aventura Swiftie</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #120624; color: #fff;
+    font-family: 'Press Start 2P', monospace, system-ui;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+
+  /* Contenedor principal a pantalla completa */
+  #app {
+    position: relative;
+    width: 100vw; height: 100vh;
+    overflow: hidden;
+    background: linear-gradient(180deg, #1b0a36 0%, #3c096c 55%, #19092b 100%);
+  }
+
+  canvas#game {
+    display: block;
+    width: 100%; height: 100%;
+    image-rendering: pixelated;
+  }
+
+  /* Overlays */
+  .screen {
+    position: absolute; inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px 14px 28px;
+    text-align: center;
+    z-index: 20;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .screen.active { display: flex; }
+
+  /* Pantalla de Inicio */
+  #screen-title {
+    justify-content: center;
+    background: radial-gradient(circle at 50% 35%, rgba(199,125,255,0.35), rgba(18,6,36,0.92) 70%);
+  }
+  .title-badge {
+    background: rgba(255,209,102,0.18);
+    border: 2px solid #ffd166;
+    color: #ffd166;
+    font-size: 9px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    margin-bottom: 12px;
+    letter-spacing: 1px;
+  }
+  h1 {
+    font-size: clamp(18px, 4.5vw, 34px);
+    color: #ffd6ff;
+    text-shadow: 0 4px 0 #5a189a, 0 0 18px rgba(255,112,166,0.65);
+    line-height: 1.35;
+    margin-bottom: 8px;
+  }
+  h2 {
+    font-size: clamp(11px, 2.4vw, 17px);
+    color: #ffe5ec;
+    line-height: 1.4;
+    margin-bottom: 8px;
+  }
+  .subtitle {
+    font-size: clamp(8px, 1.5vw, 11px);
+    line-height: 1.65;
+    color: #f3e8ff;
+    max-width: 620px;
+    margin-bottom: 12px;
+  }
+
+  /* Preview de la gata en inicio */
+  #hero-cat-canvas {
+    width: 150px; height: 150px;
+    margin: 4px auto 12px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,214,255,0.32) 0%, rgba(90,24,154,0.28) 65%, transparent 72%);
+    border: 3px solid rgba(255,209,102,0.75);
+    box-shadow: 0 0 22px rgba(255,112,166,0.45);
+  }
+
+  .btn {
+    background: linear-gradient(180deg, #9d4edd, #5a189a);
+    color: #fff;
+    border: 3px solid #ffd6ff;
+    padding: 12px 20px;
+    font-family: inherit;
+    font-size: clamp(9px, 1.6vw, 12px);
+    cursor: pointer;
+    margin: 6px;
+    border-radius: 8px;
+    box-shadow: 0 5px 0 #3c096c;
+    transition: transform 0.08s;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #3c096c; }
+  .btn-gold { background: linear-gradient(180deg, #ffd166, #d97706); border-color: #fff3b0; color: #1b1026; box-shadow: 0 5px 0 #92400e; }
+  .btn-pink { background: linear-gradient(180deg, #ff70a6, #d90429); border-color: #ffe5ec; box-shadow: 0 5px 0 #800f2f; }
+
+  /* Pantalla de Niveles (sin recortes, con scroll) */
+  #screen-map, #screen-vestidor {
+    justify-content: flex-start;
+    background: rgba(16, 6, 32, 0.96);
+    padding-top: 20px;
+  }
+  .era-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    max-width: 820px;
+    margin: 12px 0;
+  }
+  @media (min-width: 600px) {
+    .era-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (min-width: 860px) {
+    .era-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  .era-card {
+    background: rgba(255,255,255,0.08);
+    border: 3px solid #9d4edd;
+    border-radius: 10px;
+    padding: 12px 8px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    transition: transform 0.12s;
+  }
+  .era-card:active { transform: scale(0.97); }
+  .era-card.done { border-color: #ffd166; background: rgba(255,209,102,0.16); }
+  .era-num { font-size: 8px; color: #cdb4db; }
+  .era-name { font-size: 9px; font-weight: bold; line-height: 1.35; }
+  .era-theme { font-size: 7px; opacity: 0.85; color: #f3e8ff; }
+  .era-badge { font-size: 7px; margin-top: 2px; padding: 3px 6px; border-radius: 4px; background: rgba(0,0,0,0.35); }
+
+  /* Trivia */
+  #screen-trivia {
+    justify-content: center;
+    background: rgba(16, 6, 32, 0.96);
+  }
+  .trivia-opts {
+    display: flex; flex-direction: column; gap: 10px;
+    width: 100%; max-width: 560px; margin-top: 10px;
+  }
+  .trivia-opt {
+    background: rgba(255,255,255,0.12);
+    border: 2px solid #e0aaff;
+    color: #fff;
+    padding: 12px 14px;
+    font-family: inherit;
+    font-size: clamp(8.5px, 1.4vw, 11px);
+    cursor: pointer;
+    text-align: left;
+    line-height: 1.5;
+    border-radius: 8px;
+  }
+  .trivia-opt:hover { background: rgba(224,170,255,0.28); }
+
+  /* Mensaje modal */
+  #screen-msg {
+    justify-content: center;
+    background: rgba(16, 6, 32, 0.95);
+  }
+
+  /* Botones superiores en juego */
+  #top-hud {
+    position: absolute; top: 10px; right: 10px;
+    display: none; gap: 6px; z-index: 50;
+  }
+  #top-hud.show { display: flex !important; }
+  .mini-btn {
+    background: rgba(18, 6, 36, 0.82);
+    border: 2px solid #ffd6ff;
+    color: #fff;
+    font-family: inherit;
+    font-size: 8px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  /* Controles táctiles grandes y claros */
+  #touch-controls {
+    position: absolute; bottom: 14px; left: 0; right: 0;
+    display: none; justify-content: space-between;
+    padding: 0 16px;
+    pointer-events: none;
+    z-index: 50;
+  }
+  #touch-controls.show { display: flex !important; }
+  .touch-group { display: flex; gap: 14px; pointer-events: auto; }
+  .t-btn {
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.24);
+    border: 3px solid rgba(255,255,255,0.8);
+    color: #fff;
+    font-family: inherit;
+    font-size: 18px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    touch-action: none;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+  }
+  .t-btn:active { background: rgba(255,214,255,0.6); transform: scale(0.94); }
+
+  /* 1:1 SQUARE LAYOUT + PERMANENT CONTROLS BAR BELOW */
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #0d051a;
+    overflow: hidden;
+  }
+  #app {
+    width: 100vw;
+    max-width: 540px;
+    height: 100dvh;
+    max-height: 960px;
+    display: flex;
+    flex-direction: column;
+    background: #120624;
+    border-left: 2px solid #5a189a;
+    border-right: 2px solid #5a189a;
+  }
+  #stage-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    max-height: calc(100dvh - 140px);
+    background: #000;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  canvas#game {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: contain;
+  }
+  #controls-bar {
+    flex: 1;
+    width: 100%;
+    min-height: 120px;
+    background: #1b0a36;
+    border-top: 3px solid #9d4edd;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 18px;
+    z-index: 60;
+  }
+  #controls-bar .t-btn {
+    width: 64px;
+    height: 64px;
+    font-size: 20px;
+    background: rgba(157,78,221,0.35);
+    border: 3px solid #ffd6ff;
+    color: #fff;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #3c096c;
+  }
+  #controls-bar .t-btn:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #3c096c;
+    background: #9d4edd;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage-box">
+    <canvas id="game"></canvas>
+
+    <div id="top-hud">
+      <button class="mini-btn" onclick="startMap()">🗺 MAPA</button>
+      <button class="mini-btn" id="btn-mute" onclick="toggleMute()">🔊</button>
+    </div>
+
+  <!-- PANTALLA DE INICIO -->
+  <div class="screen active" id="screen-title">
+    <div class="title-badge">✨ ERAS TOUR 8-BIT ✨</div>
+    <h1>PURR-FECT ERAS</h1>
+    <canvas id="hero-cat-canvas" width="150" height="150"></canvas>
+    <p class="subtitle">Recorre los 12 discos con tu gata atigrada, desbloquea los 12 outfits, vence a los monstruos de cada mundo y junta los 12 Friendship Bracelets para que Taylor Swift te entregue el #13.</p>
+    <div style="display:flex;flex-wrap:wrap;justify-content:center;">
+      <button class="btn btn-gold" onclick="startMap()">▶ JUGAR</button>
+      <button class="btn" onclick="openVestidor()">👗 VESTIDOR</button>
+    </div>
+    <p style="margin-top:12px;font-size:7.5px;color:#cdb4db;">PC: Flechas/A-D · Espacio/W Saltar (x2) · Shift/Z Dash</p>
+  </div>
+
+  <!-- MAPA DE LOS 12 NIVELES -->
+  <div class="screen" id="screen-map">
+    <h2>ELIGE TU ERA (<span id="map-progress">0</span>/12)</h2>
+    <p class="subtitle" style="margin-bottom:4px;">Junta los 12 Friendship Bracelets para ir al Eras Tour:</p>
+    <div class="era-grid" id="era-grid"></div>
+    <div style="display:flex;flex-wrap:wrap;justify-content:center;margin-top:8px;">
+      <button class="btn" onclick="openVestidor()">👗 VESTIDOR</button>
+      <button class="btn btn-gold" id="btn-finale" style="display:none;" onclick="startFinale()">✨ IR AL ERAS TOUR (#13)</button>
+      <button class="btn" onclick="showScreen('screen-title')">← INICIO</button>
+    </div>
+  </div>
+
+  <!-- VESTIDOR -->
+  <div class="screen" id="screen-vestidor">
+    <h2>👗 VESTIDOR</h2>
+    <p class="subtitle" style="margin-bottom:4px;">Abre el cofre brillante en cada nivel para desbloquear su outfit:</p>
+    <div class="era-grid" id="vestidor-grid"></div>
+    <button class="btn" onclick="startMap()">← VOLVER AL MAPA</button>
+  </div>
+
+  <!-- TRIVIA -->
+  <div class="screen" id="screen-trivia">
+    <h2 id="trivia-era-title">TRIVIA</h2>
+    <p class="subtitle" style="color:#ffd166;">Pregunta <span id="trivia-q-num">1</span>/3 · Tiempo: <span id="trivia-timer">15</span>s · Cuentas: <span id="trivia-beads">0</span>/3</p>
+    <p id="trivia-question" style="font-size:clamp(9px,1.5vw,12px);line-height:1.6;max-width:600px;margin-bottom:6px;"></p>
+    <div class="trivia-opts" id="trivia-opts"></div>
+    <p id="trivia-feedback" style="color:#ffd166;min-height:20px;margin-top:10px;font-size:9px;"></p>
+  </div>
+
+  <!-- MENSAJES -->
+  <div class="screen" id="screen-msg">
+    <h2 id="msg-title"></h2>
+    <p class="subtitle" id="msg-text"></p>
+    <div id="msg-buttons"></div>
+  </div>
+  </div> <!-- end #stage-box -->
+
+  <div id="controls-bar">
+    <div class="touch-group" style="display:flex;gap:14px;">
+      <button type="button" class="t-btn" id="btn-left">◀</button>
+      <button type="button" class="t-btn" id="btn-right">▶</button>
+    </div>
+    <div class="touch-group" style="display:flex;gap:14px;">
+      <button type="button" class="t-btn" id="btn-dash" style="background:rgba(255,112,166,0.45);border-color:#ffe5ec;">⚡</button>
+      <button type="button" class="t-btn" id="btn-jump" style="background:rgba(255,209,102,0.4);border-color:#fff3b0;">▲</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== 12 ERAS ====================
+const ERAS = [
+  { id:0, name:"Debut", theme:"Campo", sky:["#4ea8de","#d9f0a3"], ground:"#386641", plat:"#a98467", accent:"#a7c957",
+    outfitName:"Botas Texanas", outfitColor:"#6f4518", outfitAccent:"#70e000", enemyType:"butterfly", enemyColor:"#52b788",
+    weather:"pollen", bgType:"farm", music:[262,330,392,330,294,349,440,349],
+    trivia:[
+      {q:"¿En qué año se lanzó el álbum debut 'Taylor Swift'?", a:["2004","2006","2008"], c:1, hint:"Fue en octubre de 2006."},
+      {q:"¿Cuál fue su primer sencillo oficial?", a:["Tim McGraw","Teardrops on My Guitar","Our Song"], c:0, hint:"Lleva el nombre de un cantante country."},
+      {q:"¿Qué color representa la era Debut?", a:["Verde","Rojo","Violeta"], c:0, hint:"El color del campo y su vestido."}
+    ]},
+  { id:1, name:"Fearless", theme:"Secundaria", sky:["#f4a261","#fff3b0"], ground:"#b58322", plat:"#8d6e63", accent:"#ffd166",
+    outfitName:"Vestido Dorado", outfitColor:"#ffd166", outfitAccent:"#ffffff", enemyType:"arrow", enemyColor:"#e63946",
+    weather:"sparkle", bgType:"school", music:[294,370,440,370,330,440,494,440],
+    trivia:[
+      {q:"¿Qué canción se inspira en Romeo y Julieta?", a:["White Horse","Love Story","Fifteen"], c:1, hint:"'Romeo, take me somewhere we can be alone...'"},
+      {q:"¿Qué gesto hacía Taylor con las manos?", a:["Un corazón","Una estrella","Señal de paz"], c:0, hint:"Durante 'Fearless'."},
+      {q:"¿Cómo se llama la pista 1 de Fearless?", a:["Fearless","Fifteen","You Belong With Me"], c:0, hint:"Igual que el disco."}
+    ]},
+  { id:2, name:"Speak Now", theme:"Castillo", sky:["#240046","#9d4edd"], ground:"#10002b", plat:"#5a189a", accent:"#e0aaff",
+    outfitName:"Capa Encantada", outfitColor:"#7b2cbf", outfitAccent:"#ffd6ff", enemyType:"dragon", enemyColor:"#c77dff",
+    weather:"petal", bgType:"castle", music:[330,392,494,523,494,392,330,294],
+    trivia:[
+      {q:"¿Qué tuvo de especial la composición de Speak Now?", a:["La escribió completamente sola","Fue un álbum doble","Fue acústico"], c:0, hint:"Sin co-autores."},
+      {q:"¿Qué canción dice 'I was enchanted to meet you'?", a:["Mine","Enchanted","Sparks Fly"], c:1, hint:"Está en el título."},
+      {q:"¿Qué color identifica a Speak Now?", a:["Violeta / Púrpura","Azul marino","Negro"], c:0, hint:"Su vestido girando."}
+    ]},
+  { id:3, name:"Red", theme:"Bosque invierno", sky:["#6a040f","#d00000"], ground:"#f8f9fa", plat:"#9d0208", accent:"#ffba08",
+    outfitName:"Bufanda Roja", outfitColor:"#d00000", outfitAccent:"#2b2d42", enemyType:"iceheart", enemyColor:"#a8dadc",
+    weather:"snow", bgType:"winterforest", music:[220,262,330,262,247,294,349,294],
+    trivia:[
+      {q:"¿Cuánto dura 'All Too Well (10 Minute Version)'?", a:["10:13","9:55","11:00"], c:0, hint:"Termina en su número de la suerte."},
+      {q:"¿Qué prenda olvidó en la casa de la hermana?", a:["Un sombrero","Una bufanda","Un anillo"], c:1, hint:"Clásica de 'All Too Well'."},
+      {q:"¿Qué canción dice 'I remember it all too well'?", a:["22","All Too Well","State of Grace"], c:1, hint:"Pista 5 de Red."}
+    ]},
+  { id:4, name:"1989", theme:"Nueva York", sky:["#0077b6","#90e0ef"], ground:"#023e8a", plat:"#48cae4", accent:"#caf0f8",
+    outfitName:"Lentes Corazón", outfitColor:"#00b4d8", outfitAccent:"#ff4d6d", enemyType:"seagull", enemyColor:"#f8f9fa",
+    weather:"confetti", bgType:"nyc", music:[349,440,523,440,392,494,587,494],
+    trivia:[
+      {q:"¿Qué ciudad abre el álbum 1989?", a:["Londres","Nueva York","Los Ángeles"], c:1, hint:"'Welcome to ___'."},
+      {q:"¿Por qué el disco se llama 1989?", a:["Es su año de nacimiento","Es una película","Es su año favorito"], c:0, hint:"13 de diciembre de 1989."},
+      {q:"¿Qué ave vuela en la portada de 1989?", a:["Gaviotas","Mariposas","Cisnes"], c:0, hint:"Aves costeras."}
+    ]},
+  { id:5, name:"reputation", theme:"Cementerio", sky:["#0b090a","#2b2d42"], ground:"#161a1d", plat:"#495057", accent:"#70e000",
+    outfitName:"Traje Serpiente", outfitColor:"#111111", outfitAccent:"#80ed99", enemyType:"snake", enemyColor:"#70e000",
+    weather:"rain", bgType:"cemetery", music:[196,196,233,196,175,196,262,196],
+    trivia:[
+      {q:"¿Qué animal simboliza reputation?", a:["Serpiente","Lobo","Cuervo"], c:0, hint:"Salía gigante en el tour."},
+      {q:"¿Cuál fue el primer sencillo de reputation?", a:["Delicate","Look What You Made Me Do","Getaway Car"], c:1, hint:"'The old Taylor can't come to the phone...'"},
+      {q:"¿Qué canción abre con 'I don't like your little games'?", a:["Ready For It?","Look What You Made Me Do","Gorgeous"], c:1, hint:"El sencillo líder."}
+    ]},
+  { id:6, name:"Lover", theme:"Algodón azúcar", sky:["#ffafcc","#bde0fe"], ground:"#ff8fab", plat:"#ffc8dd", accent:"#a2d2ff",
+    outfitName:"Blazer Glitter", outfitColor:"#ff4d94", outfitAccent:"#a2d2ff", enemyType:"cloud", enemyColor:"#cdb4db",
+    weather:"sparkle", bgType:"candy", music:[392,440,494,523,494,440,392,330],
+    trivia:[
+      {q:"¿Con quién colabora en 'ME!'?", a:["Brendon Urie","Ed Sheeran","Shawn Mendes"], c:0, hint:"De Panic! at the Disco."},
+      {q:"¿Qué canción cierra el álbum Lover?", a:["Lover","Daylight","Paper Rings"], c:1, hint:"'I wanna be defined by the things that I love'."},
+      {q:"¿De qué color es el corazón en la portada?", a:["Rosa","Dorado","Azul"], c:0, hint:"Alrededor de su ojo."}
+    ]},
+  { id:7, name:"folklore", theme:"Cabaña", sky:["#4a4e69","#c9ada7"], ground:"#22223b", plat:"#9a8c98", accent:"#f2e9e4",
+    outfitName:"Suéter Cardigan", outfitColor:"#f2e9e4", outfitAccent:"#6c757d", enemyType:"ghost", enemyColor:"#dee2e6",
+    weather:"mist", bgType:"folklorecabin", music:[220,262,294,330,294,262,247,220],
+    trivia:[
+      {q:"¿Qué prenda da nombre al primer sencillo?", a:["Cardigan","Scarf","Dress"], c:0, hint:"'And when I felt like I was an old ___'."},
+      {q:"¿Qué tres temas forman el triángulo amoroso?", a:["cardigan, august y betty","willow, ivy y gold rush","exile, hoax y peace"], c:0, hint:"Betty, James y Augustine."},
+      {q:"¿Qué paleta visual predomina en folklore?", a:["Blanco y negro","Neón","Dorado"], c:0, hint:"Bosque en escala de grises."}
+    ]},
+  { id:8, name:"evermore", theme:"Otra cabaña", sky:["#370617","#9c6644"], ground:"#432818", plat:"#7f5539", accent:"#dda15e",
+    outfitName:"Abrigo Cuadros", outfitColor:"#bc6c25", outfitAccent:"#fefae0", enemyType:"owl", enemyColor:"#e6ccb2",
+    weather:"leaf", bgType:"evermorecabin", music:[247,294,349,392,349,294,262,247],
+    trivia:[
+      {q:"¿Cómo definió Taylor a evermore frente a folklore?", a:["Su álbum hermano","Un disco en vivo","Banda sonora"], c:0, hint:"Ambos salieron en 2020."},
+      {q:"¿Qué canción abre evermore?", a:["willow","champagne problems","gold rush"], c:0, hint:"'I'm like the water when your ship rolled in...'"},
+      {q:"¿Qué peinado lleva en la portada?", a:["Trenza francesa","Flequillo corto","Rulos"], c:0, hint:"Está de espaldas."}
+    ]},
+  { id:9, name:"Midnights", theme:"Club nocturno", sky:["#03045e","#3c096c"], ground:"#10002b", plat:"#3a0ca3", accent:"#4cc9f0",
+    outfitName:"Bodysuit Estelar", outfitColor:"#1d3557", outfitAccent:"#72efdd", enemyType:"disco", enemyColor:"#4cc9f0",
+    weather:"sparkle", bgType:"nightclub", music:[262,311,392,466,392,311,262,233],
+    trivia:[
+      {q:"¿Cuál fue el primer sencillo de Midnights?", a:["Lavender Haze","Anti-Hero","Karma"], c:1, hint:"'It's me, hi, I'm the problem, it's me'."},
+      {q:"¿Qué dice 'Karma is a...'?", a:["cat","star","dream"], c:0, hint:"Ronronea en su regazo."},
+      {q:"¿En qué momento se inspiran las 13 historias?", a:["Medianoche","Amanecer","Mediodía"], c:0, hint:"El nombre del disco."}
+    ]},
+  { id:10, name:"TTPD", theme:"Biblioteca", sky:["#2b2d42","#8d99ae"], ground:"#212529", plat:"#6c757d", accent:"#f8f9fa",
+    outfitName:"Blusa de Poeta", outfitColor:"#f8f9fa", outfitAccent:"#343a40", enemyType:"ink", enemyColor:"#212529",
+    weather:"page", bgType:"library", music:[220,262,311,262,208,247,294,247],
+    trivia:[
+      {q:"¿Con quién colabora en 'Fortnight'?", a:["Post Malone","The Weeknd","Drake"], c:0, hint:"Sale en el videoclip."},
+      {q:"¿Qué edición expandió TTPD a 31 canciones?", a:["The Anthology","Deluxe Night","Midnight Vault"], c:0, hint:"Salió dos horas después."},
+      {q:"¿Qué estética domina en TTPD?", a:["Poeta / Academia oscura","Playa tropical","Neón"], c:0, hint:"Manuscritos y máquinas de escribir."}
+    ]},
+  { id:11, name:"The Life of a Showgirl", theme:"Escenario show", sky:["#003049","#f77f00"], ground:"#1b1026", plat:"#2a9d8f", accent:"#fcbf49",
+    outfitName:"Showgirl Plumas", outfitColor:"#f77f00", outfitAccent:"#2ec4b6", enemyType:"spotlight", enemyColor:"#fcbf49",
+    weather:"confetti", bgType:"stage", music:[392,494,587,784,587,494,440,392],
+    trivia:[
+      {q:"¿Qué número de álbum es 'The Life of a Showgirl'?", a:["11","12","13"], c:1, hint:"Completa los 12 Bracelets."},
+      {q:"¿Qué dúo de colores destaca en su estética?", a:["Naranja y turquesa","Gris y marrón","Negro y blanco"], c:0, hint:"Reflectores y plumas."},
+      {q:"¿Qué recibes al completar los 12 discos?", a:["El #13 de Taylor","Un sueño","Volver a empezar"], c:0, hint:"Su número favorito."}
+    ]}
+];
+
+// ==================== AUDIO ====================
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null, musicInt = null, noteIdx = 0, muted = false;
+function toggleMute() { muted = !muted; document.getElementById('btn-mute').textContent = muted ? '🔇' : '🔊'; }
+function initAudio() { if (!audioCtx) audioCtx = new AudioCtx(); if (audioCtx.state === 'suspended') audioCtx.resume(); }
+function playTone(freq, dur, type='square', vol=0.055, slide=0) {
+  if (muted) return;
+  try {
+    initAudio();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), audioCtx.currentTime + dur);
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch(e){}
+}
+function startMusic(idx) {
+  stopMusic(); noteIdx = 0; const seq = ERAS[idx].music;
+  musicInt = setInterval(() => { if (gameState === 'play' && !muted) { playTone(seq[noteIdx%seq.length], 0.16, 'triangle', 0.03); noteIdx++; } }, 240);
+}
+function stopMusic() { if (musicInt) { clearInterval(musicInt); musicInt = null; } }
+const SFX = {
+  jump: () => playTone(320, 0.13, 'square', 0.05, 220),
+  djump: () => playTone(480, 0.15, 'triangle', 0.06, 280),
+  dash: () => playTone(620, 0.11, 'sawtooth', 0.05, -360),
+  coin: () => { playTone(880, 0.07, 'square', 0.05); setTimeout(()=>playTone(1320, 0.11, 'square', 0.05), 55); },
+  chest: () => { [523,659,784,1046].forEach((f,i)=>setTimeout(()=>playTone(f,0.12,'triangle',0.07),i*65)); },
+  hit: () => playTone(180, 0.22, 'sawtooth', 0.08, -120),
+  stomp: () => playTone(260, 0.1, 'square', 0.06, 180),
+  win: () => { [523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>playTone(f,0.16,'square',0.06),i*85)); },
+  wrong: () => playTone(150, 0.28, 'sawtooth', 0.07, -60)
+};
+
+// ==================== CANVAS SETUP (lógico 960x540 escalado) ====================
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = 600, H = 600;
+canvas.width = W; canvas.height = H;
+
+const heroCanvas = document.getElementById('hero-cat-canvas');
+const hctx = heroCanvas.getContext('2d');
+
+let gameState = 'title', currentEraIdx = 0;
+let bracelets = JSON.parse(localStorage.getItem('pf_b3') || '[]');
+let unlockedOutfits = JSON.parse(localStorage.getItem('pf_o3') || '[]');
+let equippedOutfit = parseInt(localStorage.getItem('pf_e3') || '-1');
+
+const keys = {};
+let cameraX = 0, levelW = 3400, frameCount = 0;
+let particles = [], weatherParts = [], platforms = [], enemies = [], coins = [], trampolines = [];
+let chest = null, checkpoint = null, easterEgg = null, portal = null;
+
+let player = {
+  x:120, y:360, w:40, h:54, vx:0, vy:0, dir:1,
+  onGround:false, jumpsLeft:2, coyote:0, jumpBuf:0,
+  dashTimer:0, dashCd:0, hp:3, invuln:0,
+  spawnX:120, spawnY:360, score:0
+};
+
+function saveProgress() {
+  localStorage.setItem('pf_b3', JSON.stringify(bracelets));
+  localStorage.setItem('pf_o3', JSON.stringify(unlockedOutfits));
+  localStorage.setItem('pf_e3', String(equippedOutfit));
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+  if (id) document.getElementById(id).classList.add('active');
+  const playing = (gameState === 'play');
+  const th = document.getElementById('top-hud');
+  if (playing) {
+    th.classList.add('show'); th.style.display = 'flex';
+  } else {
+    th.classList.remove('show'); th.style.display = 'none';
+  }
+}
+
+function startMap() {
+  initAudio(); stopMusic(); gameState = 'map';
+  document.getElementById('map-progress').textContent = bracelets.length;
+  const grid = document.getElementById('era-grid'); grid.innerHTML = '';
+  ERAS.forEach((era, i) => {
+    const done = bracelets.includes(i), hasOut = unlockedOutfits.includes(i);
+    const d = document.createElement('div');
+    d.className = 'era-card' + (done ? ' done' : '');
+    d.style.borderColor = done ? '#ffd166' : era.accent;
+    d.innerHTML = `<div class="era-num">ERA ${i+1}</div>
+      <div class="era-name" style="color:${era.accent};">${era.name}</div>
+      <div class="era-theme">${era.theme}</div>
+      <div class="era-badge">${done ? '💎 Bracelet' : '▶ Jugar'} ${hasOut ? '👗' : ''}</div>`;
+    d.onclick = () => startLevel(i);
+    grid.appendChild(d);
+  });
+  document.getElementById('btn-finale').style.display = bracelets.length >= 12 ? 'inline-block' : 'none';
+  showScreen('screen-map');
+}
+
+function openVestidor() {
+  const grid = document.getElementById('vestidor-grid'); grid.innerHTML = '';
+  const def = document.createElement('div');
+  def.className = 'era-card' + (equippedOutfit === -1 ? ' done' : '');
+  def.innerHTML = `<div class="era-num">ORIGINAL</div><div class="era-name">Clásica</div><div class="era-badge">${equippedOutfit===-1?'✓ Puesto':'Usar'}</div>`;
+  def.onclick = () => { equippedOutfit = -1; saveProgress(); openVestidor(); };
+  grid.appendChild(def);
+  ERAS.forEach((era, i) => {
+    const ok = unlockedOutfits.includes(i);
+    const d = document.createElement('div');
+    d.className = 'era-card' + (equippedOutfit === i ? ' done' : '');
+    d.style.opacity = ok ? '1' : '0.45';
+    d.innerHTML = `<div class="era-num">${era.name}</div><div class="era-name" style="color:${era.accent};">${era.outfitName}</div><div class="era-badge">${ok?(equippedOutfit===i?'✓ Puesto':'Usar'):'🔒 Cofre'}</div>`;
+    if (ok) d.onclick = () => { equippedOutfit = i; saveProgress(); SFX.coin(); openVestidor(); };
+    grid.appendChild(d);
+  });
+  showScreen('screen-vestidor');
+}
+
+// ==================== LEVEL BUILDER ====================
+function startLevel(idx) {
+  initAudio(); currentEraIdx = idx; const era = ERAS[idx];
+  gameState = 'play'; levelW = 3400; cameraX = 0; particles = []; weatherParts = [];
+  for (let i = 0; i < 48; i++) weatherParts.push({ x:Math.random()*W, y:Math.random()*H, s:1.5+Math.random()*2.5, sp:0.7+Math.random()*1.7 });
+
+  player = { x:120, y:360, w:40, h:54, vx:0, vy:0, dir:1, onGround:false, jumpsLeft:2, coyote:0, jumpBuf:0, dashTimer:0, dashCd:0, hp:3, invuln:0, spawnX:120, spawnY:360, score:0 };
+
+  platforms = [
+    {x:0, y:450, w:760, h:90, type:'ground'},
+    {x:830, y:450, w:580, h:90, type:'ground'},
+    {x:1480, y:450, w:660, h:90, type:'ground'},
+    {x:2210, y:450, w:540, h:90, type:'ground'},
+    {x:2820, y:450, w:580, h:90, type:'ground'},
+    {x:270, y:350, w:140, h:20, type:'solid'},
+    {x:480, y:275, w:140, h:20, type:'move', ox:480, dx:75, speed:0.022},
+    {x:900, y:345, w:125, h:20, type:'solid'},
+    {x:1100, y:270, w:140, h:20, type:'solid'},
+    {x:1280, y:345, w:120, h:20, type:'move', ox:1280, dx:55, speed:0.025},
+    {x:1600, y:340, w:140, h:20, type:'solid'},
+    {x:1780, y:255, w:135, h:20, type:'crumble', timer:0, gone:false},
+    {x:1980, y:325, w:130, h:20, type:'solid'},
+    {x:2300, y:330, w:140, h:20, type:'move', ox:2300, dx:70, speed:0.024},
+    {x:2500, y:245, w:150, h:20, type:'solid'},
+    {x:2900, y:345, w:130, h:20, type:'solid'}
+  ];
+
+  trampolines = [{x:660, y:432, w:48, h:18}, {x:2020, y:432, w:48, h:18}];
+  checkpoint = {x:1530, y:390, w:24, h:60, active:false};
+  chest = {x:1825, y:215, w:38, h:32, opened:unlockedOutfits.includes(idx)};
+  easterEgg = {x:2560, y:205, w:26, h:26, taken:false};
+  portal = {x:3220, y:335, w:64, h:115};
+
+  coins = [];
+  for (let i = 0; i < 20; i++) coins.push({x:200 + i*155, y:(i%3===0?400:(i%3===1?295:215)), taken:false});
+
+  enemies = [
+    {x:450, y:412, ox:450, oy:412, w:36, h:36, dir:-1, range:110, speed:1.4 + idx*0.08, alive:true, type:era.enemyType},
+    {x:1140, y:230, ox:1140, oy:230, w:36, h:36, dir:1, range:90, speed:1.6 + idx*0.08, alive:true, type:era.enemyType},
+    {x:1740, y:412, ox:1740, oy:412, w:36, h:36, dir:-1, range:120, speed:1.6 + idx*0.08, alive:true, type:era.enemyType},
+    {x:2380, y:412, ox:2380, oy:412, w:36, h:36, dir:1, range:105, speed:1.7 + idx*0.08, alive:true, type:era.enemyType},
+    {x:2980, y:412, ox:2980, oy:412, w:36, h:36, dir:-1, range:95, speed:1.8 + idx*0.08, alive:true, type:era.enemyType}
+  ];
+
+  startMusic(idx);
+  showScreen(null);
+}
+
+// ==================== INPUT ====================
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (gameState === 'play') {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); player.jumpBuf = 8; }
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyZ' || e.code === 'KeyX') doDash();
+  }
+  if (e.code === 'Escape' && gameState === 'finale') startMap();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+function bindTouch(id, downFn, upFn) {
+  const el = document.getElementById(id);
+  const start = e => { e.preventDefault(); initAudio(); downFn(); };
+  const end = e => { e.preventDefault(); if (upFn) upFn(); };
+  el.addEventListener('touchstart', start, {passive:false});
+  el.addEventListener('touchend', end, {passive:false});
+  el.addEventListener('touchcancel', end, {passive:false});
+  el.addEventListener('mousedown', start);
+  el.addEventListener('mouseup', end);
+  el.addEventListener('mouseleave', () => { if (upFn) upFn(); });
+}
+bindTouch('btn-left', () => keys.ArrowLeft = true, () => keys.ArrowLeft = false);
+bindTouch('btn-right', () => keys.ArrowRight = true, () => keys.ArrowRight = false);
+bindTouch('btn-jump', () => { player.jumpBuf = 8; });
+bindTouch('btn-dash', () => doDash());
+
+function executeJump() {
+  if (player.coyote > 0) {
+    player.vy = -13.5; player.coyote = 0; player.jumpsLeft = 1; player.onGround = false;
+    SFX.jump(); spawnBurst(player.x+20, player.y+54, ERAS[currentEraIdx].accent, 7);
+    return true;
+  } else if (player.jumpsLeft > 0) {
+    player.vy = -12.0; player.jumpsLeft--;
+    SFX.djump(); spawnBurst(player.x+20, player.y+54, '#ffd166', 8);
+    return true;
+  }
+  return false;
+}
+function doDash() {
+  if (player.dashCd <= 0) {
+    player.dashTimer = 11; player.dashCd = 38;
+    player.vx = player.dir * 12.2; player.vy = 0;
+    SFX.dash(); spawnBurst(player.x+20, player.y+27, '#ff70a6', 10);
+  }
+}
+function spawnBurst(x, y, color, n=8) {
+  for (let i = 0; i < n; i++) particles.push({ x, y, vx:(Math.random()-0.5)*6, vy:(Math.random()-0.8)*5, life:16+Math.random()*14, color, s:3+Math.random()*4 });
+}
+
+// ==================== TRIVIA ====================
+let triviaQ=0, triviaBeads=0, triviaTimerVal=15, triviaInt=null;
+function startTrivia() {
+  stopMusic(); gameState = 'trivia'; triviaQ = 0; triviaBeads = 0;
+  document.getElementById('trivia-era-title').textContent = `TRIVIA: ${ERAS[currentEraIdx].name.toUpperCase()}`;
+  showTriviaQ(); showScreen('screen-trivia');
+}
+function showTriviaQ() {
+  const item = ERAS[currentEraIdx].trivia[triviaQ];
+  document.getElementById('trivia-q-num').textContent = triviaQ + 1;
+  document.getElementById('trivia-beads').textContent = triviaBeads;
+  document.getElementById('trivia-question').textContent = item.q;
+  document.getElementById('trivia-feedback').textContent = '';
+  const box = document.getElementById('trivia-opts'); box.innerHTML = '';
+  item.a.forEach((txt, idx) => {
+    const b = document.createElement('button');
+    b.className = 'trivia-opt';
+    b.textContent = `${['A','B','C'][idx]}) ${txt}`;
+    b.onclick = () => answerTrivia(idx);
+    box.appendChild(b);
+  });
+  triviaTimerVal = 15; document.getElementById('trivia-timer').textContent = triviaTimerVal;
+  clearInterval(triviaInt);
+  triviaInt = setInterval(() => {
+    triviaTimerVal--; document.getElementById('trivia-timer').textContent = triviaTimerVal;
+    if (triviaTimerVal <= 0) { clearInterval(triviaInt); answerTrivia(-1); }
+  }, 1000);
+}
+function answerTrivia(choice) {
+  clearInterval(triviaInt);
+  const item = ERAS[currentEraIdx].trivia[triviaQ];
+  const fb = document.getElementById('trivia-feedback');
+  if (choice === item.c) {
+    triviaBeads++; SFX.coin(); fb.style.color = '#80ed99'; fb.textContent = '¡Correcto! Ganaste una cuenta.';
+  } else {
+    SFX.wrong(); fb.style.color = '#ff758f'; fb.textContent = `Pista: ${item.hint}`;
+  }
+  document.querySelectorAll('.trivia-opt').forEach(b => b.disabled = true);
+  setTimeout(() => { triviaQ++; if (triviaQ < 3) showTriviaQ(); else finishTrivia(); }, 1150);
+}
+function finishTrivia() {
+  const era = ERAS[currentEraIdx];
+  if (triviaBeads >= 2) {
+    if (!bracelets.includes(currentEraIdx)) bracelets.push(currentEraIdx);
+    saveProgress(); SFX.win();
+    showMessage(`¡BRACELET #${currentEraIdx+1} GANADO!`,
+      `Completaste ${era.name} con ${triviaBeads}/3 cuentas. Llevás ${bracelets.length}/12 Friendship Bracelets.`,
+      [{ text: bracelets.length >= 12 ? '✨ ERAS TOUR (#13)' : 'MAPA', cls:'btn-gold', fn:() => bracelets.length>=12 ? startFinale() : startMap() }]);
+  } else {
+    showMessage('¡CASI LO LOGRÁS!',
+      `Necesitás al menos 2/3 cuentas para armar el Friendship Bracelet de ${era.name}.`,
+      [{ text:'REPETIR TRIVIA', cls:'btn-pink', fn:() => startTrivia() }, { text:'MAPA', cls:'btn', fn:() => startMap() }]);
+  }
+}
+function showMessage(title, text, buttons) {
+  document.getElementById('msg-title').textContent = title;
+  document.getElementById('msg-text').textContent = text;
+  const box = document.getElementById('msg-buttons'); box.innerHTML = '';
+  buttons.forEach(b => {
+    const el = document.createElement('button');
+    el.className = 'btn ' + (b.cls || ''); el.textContent = b.text; el.onclick = b.fn;
+    box.appendChild(el);
+  });
+  showScreen('screen-msg');
+}
+
+// ==================== FINALE ====================
+let finaleTimer = 0;
+function startFinale() { stopMusic(); gameState = 'finale'; finaleTimer = 0; SFX.win(); showScreen(null); }
+
+// ==================== UPDATE ====================
+function update() {
+  frameCount++;
+  if (gameState === 'play') {
+    const era = ERAS[currentEraIdx];
+    platforms.forEach(p => {
+      if (p.type === 'move') p.x = p.ox + Math.sin(frameCount * p.speed) * p.dx;
+      if (p.type === 'crumble' && p.timer > 0 && !p.gone) { p.timer++; if (p.timer > 36) p.gone = true; }
+    });
+
+    if (player.onGround) player.coyote = 7; else if (player.coyote > 0) player.coyote--;
+    if (player.jumpBuf > 0) { if (executeJump()) player.jumpBuf = 0; else player.jumpBuf--; }
+
+    if (player.dashTimer > 0) player.dashTimer--;
+    else {
+      let ax = 0;
+      if (keys.ArrowLeft || keys.KeyA) { ax = -1; player.dir = -1; }
+      if (keys.ArrowRight || keys.KeyD) { ax = 1; player.dir = 1; }
+      player.vx = ax * 5.6;
+      player.vy = Math.min(16, player.vy + 0.62);
+    }
+    if (player.dashCd > 0) player.dashCd--;
+    if (player.invuln > 0) player.invuln--;
+
+    player.x = Math.max(0, Math.min(levelW - player.w, player.x + player.vx));
+    player.y += player.vy;
+    player.onGround = false;
+
+    platforms.forEach(p => {
+      if (p.gone) return;
+      if (player.x + player.w > p.x + 2 && player.x < p.x + p.w - 2) {
+        if (player.vy >= 0 && player.y + player.h >= p.y && player.y + player.h - player.vy <= p.y + 20) {
+          player.y = p.y - player.h; player.vy = 0; player.onGround = true; player.jumpsLeft = 2;
+          if (p.type === 'crumble' && p.timer === 0) p.timer = 1;
+        }
+      }
+    });
+
+    trampolines.forEach(t => {
+      if (rectHit(player, t)) { player.vy = -17.8; player.jumpsLeft = 2; SFX.djump(); spawnBurst(t.x+24, t.y, '#ffd166', 10); }
+    });
+
+    if (player.y > H + 70) damagePlayer(true);
+
+    if (!checkpoint.active && rectHit(player, checkpoint)) {
+      checkpoint.active = true; player.spawnX = checkpoint.x; player.spawnY = checkpoint.y - 10;
+      SFX.coin(); spawnBurst(checkpoint.x+12, checkpoint.y+20, '#ffd166', 14);
+    }
+    if (!chest.opened && rectHit(player, chest)) {
+      chest.opened = true;
+      if (!unlockedOutfits.includes(currentEraIdx)) unlockedOutfits.push(currentEraIdx);
+      equippedOutfit = currentEraIdx; saveProgress(); SFX.chest();
+      spawnBurst(chest.x+19, chest.y+14, era.accent, 22);
+    }
+    if (!easterEgg.taken && rectHit(player, easterEgg)) {
+      easterEgg.taken = true; player.score += 130; SFX.chest();
+      spawnBurst(easterEgg.x+13, easterEgg.y+13, '#ffd166', 16);
+    }
+    coins.forEach(c => {
+      if (!c.taken && Math.hypot((player.x+20)-c.x, (player.y+27)-c.y) < 34) {
+        c.taken = true; player.score += 10; SFX.coin(); spawnBurst(c.x, c.y, '#ffd166', 6);
+      }
+    });
+
+    enemies.forEach(e => {
+      if (!e.alive) return;
+      if (e.type === 'butterfly' || e.type === 'dragon' || e.type === 'seagull' || e.type === 'cloud' || e.type === 'ghost' || e.type === 'owl') {
+        e.x += e.dir * e.speed; e.y = e.oy + Math.sin(frameCount*0.07 + e.ox)*24;
+        if (Math.abs(e.x - e.ox) > e.range) e.dir *= -1;
+      } else if (e.type === 'iceheart' || e.type === 'disco' || e.type === 'ink') {
+        e.x += e.dir * e.speed; e.y = e.oy - Math.abs(Math.sin(frameCount*0.08 + e.ox))*38;
+        if (Math.abs(e.x - e.ox) > e.range) e.dir *= -1;
+      } else if (e.type === 'arrow' || e.type === 'spotlight') {
+        e.x += e.dir * (e.speed * 1.45);
+        if (Math.abs(e.x - e.ox) > e.range + 20) e.dir *= -1;
+      } else {
+        e.x += e.dir * e.speed;
+        if (Math.abs(e.x - e.ox) > e.range) e.dir *= -1;
+      }
+
+      if (rectHit(player, e)) {
+        if (player.dashTimer > 0 || (player.vy > 0 && player.y + player.h - player.vy < e.y + 20)) {
+          e.alive = false; player.vy = -10.8; player.score += 50; SFX.stomp();
+          spawnBurst(e.x+18, e.y+18, era.enemyColor, 14);
+        } else damagePlayer(false);
+      }
+    });
+
+    if (rectHit(player, portal)) startTrivia();
+    cameraX += (Math.max(0, Math.min(levelW - W, player.x - W * 0.34)) - cameraX) * 0.14;
+  } else if (gameState === 'finale') finaleTimer++;
+
+  particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.18; p.life--; });
+  particles = particles.filter(p => p.life > 0);
+}
+function rectHit(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
+function damagePlayer(fall) {
+  if (player.invuln > 0 && !fall) return;
+  player.hp--; SFX.hit(); player.invuln = 65;
+  if (player.hp <= 0) {
+    stopMusic();
+    showMessage('GAME OVER', 'Nuestra gata se quedó sin corazones. ¡Intentá de nuevo!',
+      [{ text:'REINTENTAR', cls:'btn-pink', fn:() => startLevel(currentEraIdx) }, { text:'MAPA', cls:'btn', fn:() => startMap() }]);
+  } else if (fall) { player.x = player.spawnX; player.y = player.spawnY; player.vx = 0; player.vy = 0; }
+  else player.vy = -8.5;
+}
+
+// ==================== DRAW CAT (reutilizable en juego e inicio) ====================
+function drawCatOn(c, x, y, dir, outfitIdx, animTime, scaleFactor=1) {
+  c.save();
+  c.translate(x, y);
+  c.scale(dir * scaleFactor, scaleFactor);
+  const bob = Math.sin(animTime*0.22)*1.5, step = Math.sin(animTime*0.32)*2.8;
+  const outfit = outfitIdx >= 0 ? ERAS[outfitIdx] : null;
+
+  // Cola
+  c.strokeStyle = '#5c4033'; c.lineWidth = 6.5; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(-12, 10); c.quadraticCurveTo(-26, 2+Math.sin(animTime*0.18)*6, -21, -13); c.stroke();
+
+  // Patitas blancas
+  c.fillStyle = '#f8f9fa';
+  c.fillRect(-10, 12+step*0.4, 7.5, 14); c.fillRect(3, 12-step*0.4, 7.5, 14);
+
+  // Cuerpo atigrado marrón + pecho blanco
+  c.fillStyle = '#6f4e37'; c.beginPath(); c.ellipse(-1, 5+bob, 14, 13, 0, 0, Math.PI*2); c.fill();
+  c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(4, 6+bob, 8.5, 11, 0, 0, Math.PI*2); c.fill();
+
+  if (outfit) {
+    c.fillStyle = outfit.outfitColor; c.fillRect(-12, -3+bob, 24, 15);
+    c.fillStyle = outfit.outfitAccent; c.fillRect(-12, 9+bob, 24, 3);
+  }
+
+  // Cabeza
+  c.fillStyle = '#6f4e37'; c.beginPath(); c.ellipse(1, -12+bob, 15, 13, 0, 0, Math.PI*2); c.fill();
+  c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(3, -6+bob, 9, 6.5, 0, 0, Math.PI*2); c.fill();
+
+  // Orejas
+  c.fillStyle = '#5c4033';
+  c.beginPath(); c.moveTo(-10,-21+bob); c.lineTo(-13,-34+bob); c.lineTo(-2,-24+bob); c.fill();
+  c.beginPath(); c.moveTo(4,-23+bob); c.lineTo(13,-34+bob); c.lineTo(14,-19+bob); c.fill();
+  c.fillStyle = '#ffb5a7';
+  c.beginPath(); c.moveTo(-8,-22+bob); c.lineTo(-10,-29+bob); c.lineTo(-4,-24+bob); c.fill();
+  c.beginPath(); c.moveTo(6,-23+bob); c.lineTo(10,-29+bob); c.lineTo(11,-21+bob); c.fill();
+
+  // Rayitas atigradas en la frente
+  c.fillStyle = '#3b281c';
+  c.fillRect(-1,-23+bob,3,6); c.fillRect(-6,-21+bob,2,5); c.fillRect(5,-21+bob,2,5);
+
+  // Ojos expresivos
+  const blink = (frameCount % 150) < 6;
+  if (blink) {
+    c.fillStyle = '#1b1026'; c.fillRect(-6,-12+bob,5,2); c.fillRect(4,-12+bob,5,2);
+  } else {
+    c.fillStyle = '#1b1026'; c.beginPath(); c.arc(-4,-12+bob,3,0,Math.PI*2); c.arc(6,-12+bob,3,0,Math.PI*2); c.fill();
+    c.fillStyle = '#fff'; c.fillRect(-5,-14+bob,2,2); c.fillRect(5,-14+bob,2,2);
+  }
+  c.fillStyle = '#ff8fab'; c.fillRect(2,-8+bob,3,2);
+
+  // Accesorios de outfit
+  if (outfit && outfit.id===4) { c.fillStyle='#ff4d6d'; c.fillRect(-8,-14+bob,7,4); c.fillRect(2,-14+bob,7,4); }
+  else if (outfit && outfit.id===0) { c.fillStyle='#6f4518'; c.fillRect(-15,-28+bob,32,4); c.fillRect(-8,-35+bob,18,8); }
+  else if (outfit && outfit.id===11) { c.fillStyle='#f77f00'; c.fillRect(-2,-39+bob,6,12); c.fillStyle='#2ec4b6'; c.fillRect(4,-37+bob,5,10); }
+  c.restore();
+}
+
+// ==================== DRAW MONSTERS ====================
+function drawEnemy(e, era) {
+  if (!e.alive) return;
+  ctx.save(); ctx.translate(e.x+18, e.y+18); ctx.scale(e.dir, 1);
+  const f = Math.sin(frameCount*0.25)*4;
+  switch(e.type) {
+    case 'butterfly':
+      ctx.fillStyle='#52b788'; ctx.beginPath(); ctx.ellipse(-7,-3+f*0.4,9,12,-0.4,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#95d5b2'; ctx.beginPath(); ctx.ellipse(7,-3-f*0.4,9,12,0.4,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#1b4332'; ctx.fillRect(-2,-10,4,20); break;
+    case 'arrow':
+      ctx.fillStyle='#e63946'; ctx.fillRect(-14,-3,24,6);
+      ctx.beginPath(); ctx.moveTo(10,-9); ctx.lineTo(19,0); ctx.lineTo(10,9); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.fillRect(-16,-6,6,4); ctx.fillRect(-16,2,6,4); break;
+    case 'dragon':
+      ctx.fillStyle='#9d4edd'; ctx.beginPath(); ctx.arc(0,0,12,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#e0aaff'; ctx.beginPath(); ctx.moveTo(-4,-6); ctx.lineTo(-16,-14+f); ctx.lineTo(-10,4); ctx.fill();
+      ctx.fillStyle='#ffd166'; ctx.fillRect(4,-5,4,4); break;
+    case 'iceheart':
+      ctx.fillStyle='#a8dadc'; ctx.beginPath(); ctx.arc(-6,-4,8,0,Math.PI*2); ctx.arc(6,-4,8,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-14,-2); ctx.lineTo(14,-2); ctx.lineTo(0,14); ctx.fill();
+      ctx.fillStyle='#1d3557'; ctx.fillRect(-6,-5,3,3); ctx.fillRect(3,-5,3,3); break;
+    case 'seagull':
+      ctx.strokeStyle='#fff'; ctx.lineWidth=5;
+      ctx.beginPath(); ctx.moveTo(-16,2+f); ctx.quadraticCurveTo(-6,-12,0,0); ctx.quadraticCurveTo(6,-12,16,2+f); ctx.stroke();
+      ctx.fillStyle='#ffd166'; ctx.fillRect(4,-2,5,3); break;
+    case 'snake':
+      ctx.fillStyle='#70e000'; ctx.fillRect(-15,2,24,10); ctx.fillRect(4,-8,12,12);
+      ctx.fillStyle='#ff0054'; ctx.fillRect(15,-3,5,2); ctx.fillStyle='#111'; ctx.fillRect(9,-5,3,3); break;
+    case 'cloud':
+      ctx.fillStyle='#cdb4db'; ctx.beginPath(); ctx.arc(-8,2,9,0,Math.PI*2); ctx.arc(0,-4,11,0,Math.PI*2); ctx.arc(9,2,9,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#111'; ctx.fillRect(-5,-2,3,3); ctx.fillRect(3,-2,3,3); break;
+    case 'ghost':
+      ctx.fillStyle='rgba(242,233,228,0.9)'; ctx.beginPath(); ctx.arc(0,-4,12,Math.PI,0); ctx.lineTo(12,12); ctx.lineTo(6,7); ctx.lineTo(0,12); ctx.lineTo(-6,7); ctx.lineTo(-12,12); ctx.fill();
+      ctx.fillStyle='#22223b'; ctx.fillRect(-5,-6,3,4); ctx.fillRect(2,-6,3,4); break;
+    case 'owl':
+      ctx.fillStyle='#b08968'; ctx.beginPath(); ctx.ellipse(0,0,12,14,0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#ffd166'; ctx.beginPath(); ctx.arc(-4,-4,3.5,0,Math.PI*2); ctx.arc(4,-4,3.5,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#111'; ctx.fillRect(-5,-5,2,2); ctx.fillRect(3,-5,2,2); break;
+    case 'disco':
+      ctx.fillStyle='#4cc9f0'; ctx.beginPath(); ctx.arc(0,0,14,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.fillRect(-6,-6,5,5); ctx.fillRect(2,-6,5,5); ctx.fillRect(-2,2,5,5); break;
+    case 'ink':
+      ctx.fillStyle='#111'; ctx.fillRect(-10,-4,20,18); ctx.fillRect(-6,-12,12,8);
+      ctx.fillStyle='#f8f9fa'; ctx.fillRect(-6,1,12,8); break;
+    default:
+      ctx.fillStyle='#fcbf49'; ctx.beginPath(); ctx.arc(0,0,13,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#2ec4b6'; ctx.beginPath(); ctx.arc(0,0,7,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ==================== 12 SCENARIOS ====================
+function drawBackground(era) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, era.sky[0]); g.addColorStop(1, era.sky[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const px = cameraX * 0.25;
+
+  if (era.bgType === 'farm') {
+    ctx.fillStyle='#fff3b0'; ctx.beginPath(); ctx.arc(800,88,42,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#6a994e'; ctx.fillRect(0,355,W,185);
+    for (let i=0;i<6;i++) {
+      const bx = i*320 - (px%320);
+      ctx.fillStyle='#bc4749'; ctx.fillRect(bx+35,285,96,72);
+      ctx.fillStyle='#6a040f'; ctx.beginPath(); ctx.moveTo(bx+24,285); ctx.lineTo(bx+83,242); ctx.lineTo(bx+142,285); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.fillRect(bx+68,320,30,37);
+      ctx.fillStyle='#dda15e'; ctx.fillRect(bx+210,315,6,42);
+      ctx.fillStyle='#ffd166'; ctx.beginPath(); ctx.arc(bx+213,310,11,0,Math.PI*2); ctx.fill();
+    }
+  } else if (era.bgType === 'school') {
+    ctx.fillStyle='#e9c46a'; ctx.fillRect(0,110,W,350);
+    for (let i=0;i<10;i++) {
+      const bx = i*140 - (px%140);
+      ctx.fillStyle='#264653'; ctx.fillRect(bx+18,140,76,84);
+      ctx.fillStyle='#e76f51'; ctx.fillRect(bx+18,255,42,115);
+      ctx.fillStyle='#f4a261'; ctx.fillRect(bx+66,255,42,115);
+    }
+  } else if (era.bgType === 'castle') {
+    ctx.fillStyle='#f3e8ff'; ctx.beginPath(); ctx.arc(160,88,36,0,Math.PI*2); ctx.fill();
+    for (let i=0;i<6;i++) {
+      const bx = i*260 - (px%260);
+      ctx.fillStyle='#3c096c'; ctx.fillRect(bx+40,180,110,280);
+      ctx.fillStyle='#5a189a'; ctx.fillRect(bx+20,136,42,324);
+      ctx.fillStyle='#240046'; ctx.beginPath(); ctx.moveTo(bx+14,136); ctx.lineTo(bx+41,82); ctx.lineTo(bx+68,136); ctx.fill();
+      ctx.fillStyle='#ffd166'; ctx.fillRect(bx+82,220,18,30);
+    }
+  } else if (era.bgType === 'winterforest') {
+    for (let i=0;i<12;i++) {
+      const bx = i*120 - (px%120);
+      ctx.fillStyle='#370617'; ctx.fillRect(bx+44,300,16,150);
+      ctx.fillStyle='#1b4332'; ctx.beginPath(); ctx.moveTo(bx+8,332); ctx.lineTo(bx+52,185); ctx.lineTo(bx+96,332); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.moveTo(bx+30,238); ctx.lineTo(bx+52,185); ctx.lineTo(bx+74,238); ctx.fill();
+      if (i%2===0) { ctx.fillStyle='#ffba08'; ctx.fillRect(bx+90,320,8,12); }
+    }
+  } else if (era.bgType === 'nyc') {
+    for (let i=0;i<14;i++) {
+      const bx = i*100 - (px%100), bh = 160 + (i*47)%185;
+      ctx.fillStyle='#03045e'; ctx.fillRect(bx,H-bh-60,82,bh+60);
+      ctx.fillStyle='#ffd166';
+      for (let wy=H-bh-40; wy<H-90; wy+=24) for (let wx=bx+10; wx<bx+68; wx+=18) if ((wx+wy+i)%3!==0) ctx.fillRect(wx,wy,8,10);
+    }
+  } else if (era.bgType === 'cemetery') {
+    ctx.fillStyle='#e9ecef'; ctx.beginPath(); ctx.arc(760,90,44,0,Math.PI*2); ctx.fill();
+    for (let i=0;i<10;i++) {
+      const bx = i*140 - (px%140);
+      ctx.fillStyle='#495057'; ctx.fillRect(bx+40,355,38,95);
+      ctx.beginPath(); ctx.arc(bx+59,355,19,Math.PI,0); ctx.fill();
+      ctx.fillStyle='#161a1d'; ctx.fillRect(bx+10,380,4,70);
+    }
+  } else if (era.bgType === 'candy') {
+    for (let i=0;i<8;i++) {
+      const bx = i*180 - (px%180);
+      ctx.fillStyle = i%2===0 ? '#ffc8dd' : '#cdb4db';
+      ctx.beginPath(); ctx.arc(bx+60,330,56,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx+110,350,44,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.fillRect(bx+58,380,8,70);
+    }
+  } else if (era.bgType === 'folklorecabin' || era.bgType === 'evermorecabin') {
+    const isE = era.bgType === 'evermorecabin';
+    for (let i=0;i<8;i++) {
+      const bx = i*220 - (px%220);
+      ctx.fillStyle = isE ? '#582f0e' : '#4a4e69';
+      ctx.beginPath(); ctx.moveTo(bx,340); ctx.lineTo(bx+40,168); ctx.lineTo(bx+80,340); ctx.fill();
+      if (i%2===0) {
+        ctx.fillStyle = isE ? '#7f5539' : '#6c757d'; ctx.fillRect(bx+100,310,96,70);
+        ctx.fillStyle = isE ? '#3d1e07' : '#22223b'; ctx.beginPath(); ctx.moveTo(bx+90,310); ctx.lineTo(bx+148,266); ctx.lineTo(bx+206,310); ctx.fill();
+        ctx.fillStyle = isE ? '#ffba08' : '#e0e1dd'; ctx.fillRect(bx+125,335,22,22);
+      }
+    }
+  } else if (era.bgType === 'nightclub') {
+    ctx.fillStyle='rgba(76,201,240,0.18)';
+    for (let i=0;i<4;i++) {
+      const a = Math.sin(frameCount*0.02 + i*1.6)*0.4;
+      ctx.beginPath(); ctx.moveTo(W/2,60); ctx.lineTo(W/2+Math.sin(a-0.15)*520,H); ctx.lineTo(W/2+Math.sin(a+0.15)*520,H); ctx.fill();
+    }
+    ctx.fillStyle='#e0e1dd'; ctx.beginPath(); ctx.arc(W/2,64,28,0,Math.PI*2); ctx.fill();
+  } else if (era.bgType === 'library') {
+    for (let i=0;i<9;i++) {
+      const bx = i*150 - (px%150);
+      ctx.fillStyle='#343a40'; ctx.fillRect(bx+10,118,110,332);
+      for (let sy=150; sy<410; sy+=42) {
+        ctx.fillStyle='#adb5bd'; ctx.fillRect(bx+20,sy,90,6);
+        for (let b=0;b<5;b++) { ctx.fillStyle=(b+i)%2===0?'#6c757d':'#dee2e6'; ctx.fillRect(bx+22+b*16,sy-26,12,26); }
+      }
+    }
+  } else if (era.bgType === 'stage') {
+    ctx.fillStyle='#9d0208'; ctx.fillRect(0,0,112,H); ctx.fillRect(W-112,0,112,H);
+    ctx.fillStyle='rgba(252,191,73,0.2)';
+    ctx.beginPath(); ctx.moveTo(220,0); ctx.lineTo(100,H); ctx.lineTo(380,H); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(W-220,0); ctx.lineTo(W-380,H); ctx.lineTo(W-100,H); ctx.fill();
+  }
+
+  weatherParts.forEach(w => {
+    w.y += w.sp; w.x += Math.sin(frameCount*0.03 + w.s)*0.6;
+    if (w.y > H) { w.y = -6; w.x = Math.random()*W; }
+    ctx.fillStyle = era.weather==='snow' ? '#fff' : (era.weather==='rain' ? '#90e0ef' : era.accent);
+    if (era.weather==='rain') ctx.fillRect(w.x,w.y,2,10); else ctx.fillRect(w.x,w.y,w.s*1.4,w.s*1.4);
+  });
+}
+
+// ==================== DRAW LOOP ====================
+function draw() {
+  if (gameState === 'title' && hctx) {
+    hctx.clearRect(0, 0, 150, 150);
+    drawCatOn(hctx, 75, 88, 1, equippedOutfit, frameCount, 2.0);
+  }
+
+  if (gameState === 'finale') { drawFinale(); return; }
+  if (gameState !== 'play') return;
+  const era = ERAS[currentEraIdx];
+  drawBackground(era);
+  if (!checkpoint || !chest || !easterEgg || !portal) return;
+
+  ctx.save(); ctx.translate(-cameraX, 0);
+  platforms.forEach(p => {
+    if (p.gone) return;
+    ctx.fillStyle = p.type==='ground' ? era.ground : (p.type==='crumble' && p.timer>0 ? '#e63946' : era.plat);
+    ctx.fillRect(p.x,p.y,p.w,p.h);
+    ctx.fillStyle = era.accent; ctx.fillRect(p.x,p.y,p.w,6);
+  });
+  trampolines.forEach(t => {
+    ctx.fillStyle='#111'; ctx.fillRect(t.x,t.y,t.w,t.h);
+    ctx.fillStyle=era.accent; ctx.fillRect(t.x+6,t.y+4,t.w-12,5);
+  });
+  ctx.fillStyle='#fff'; ctx.fillRect(checkpoint.x+4,checkpoint.y,4,checkpoint.h);
+  ctx.fillStyle=checkpoint.active?'#ffd166':'#adb5bd'; ctx.fillRect(checkpoint.x+8,checkpoint.y,18,14);
+
+  if (!chest.opened) {
+    ctx.fillStyle='#ffd166'; ctx.fillRect(chest.x,chest.y,chest.w,chest.h);
+    ctx.fillStyle='#5a189a'; ctx.fillRect(chest.x,chest.y+12,chest.w,6);
+    ctx.fillStyle='#fff'; ctx.font='8px "Press Start 2P"'; ctx.fillText('OUTFIT',chest.x-6,chest.y-8);
+  }
+  if (!easterEgg.taken) {
+    ctx.fillStyle='#ffd166'; ctx.beginPath(); ctx.arc(easterEgg.x+13,easterEgg.y+13,13,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#1b1026'; ctx.font='9px "Press Start 2P"'; ctx.fillText('13',easterEgg.x+4,easterEgg.y+17);
+  }
+  coins.forEach(c => {
+    if (c.taken) return;
+    ctx.fillStyle='#ffd166'; ctx.beginPath(); ctx.arc(c.x, c.y+Math.sin(frameCount*0.1+c.x)*3, 8, 0, Math.PI*2); ctx.fill();
+  });
+
+  ctx.fillStyle=era.accent; ctx.beginPath(); ctx.ellipse(portal.x+32,portal.y+57,30,54,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.ellipse(portal.x+32,portal.y+57,17,37,0,0,Math.PI*2); ctx.fill();
+  ctx.font='8px "Press Start 2P"'; ctx.fillText('TRIVIA',portal.x+8,portal.y-10);
+
+  enemies.forEach(e => drawEnemy(e, era));
+  if (player.invuln % 6 < 3) drawCatOn(ctx, player.x+20, player.y+28, player.dir, equippedOutfit, frameCount, 1.08);
+  particles.forEach(p => { ctx.fillStyle=p.color; ctx.fillRect(p.x,p.y,p.s,p.s); });
+  ctx.restore();
+
+  if (gameState === 'play') {
+    ctx.fillStyle='rgba(0,0,0,0.6)'; ctx.fillRect(10,10,390,52);
+    ctx.fillStyle='#fff'; ctx.font='10px "Press Start 2P"';
+    ctx.fillText(`${currentEraIdx+1}. ${era.name} (${era.theme})`, 20, 28);
+    ctx.fillText(`HP:${'♥'.repeat(player.hp)}  PTS:${player.score}  💎${bracelets.length}/12`, 20, 48);
+  }
+}
+
+function drawFinale() {
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#10002b'); g.addColorStop(1,'#5a189a');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='rgba(255,214,255,0.22)';
+  ctx.beginPath(); ctx.moveTo(200,0); ctx.lineTo(100,H); ctx.lineTo(420,H); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(W-200,0); ctx.lineTo(W-420,H); ctx.lineTo(W-100,H); ctx.fill();
+  ctx.fillStyle='#240046'; ctx.fillRect(0,380,W,160);
+  ctx.fillStyle='#ffd166'; ctx.fillRect(0,380,W,6);
+  for (let i=0;i<42;i++) {
+    ctx.fillStyle=['#ffd166','#ff70a6','#4cc9f0','#80ed99'][i%4];
+    ctx.fillRect((i*73+finaleTimer*2)%W, (i*41+finaleTimer*3)%H, 6, 6);
+  }
+  drawCatOn(ctx, 330, 354, 1, equippedOutfit>=0?equippedOutfit:11, frameCount, 1.35);
+  ctx.fillStyle='#ffd166'; ctx.fillRect(590,290,32,70);
+  ctx.fillStyle='#f8edeb'; ctx.beginPath(); ctx.arc(606,272,16,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#e9c46a'; ctx.fillRect(590,252,32,16);
+  ctx.fillStyle='#e63946'; ctx.fillRect(602,278,8,4);
+  ctx.fillStyle='#ffd166'; ctx.beginPath(); ctx.arc(480,330+Math.sin(frameCount*0.1)*8,22,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#10002b'; ctx.font='14px "Press Start 2P"'; ctx.fillText('13',465,336+Math.sin(frameCount*0.1)*8);
+  ctx.fillStyle='#fff'; ctx.textAlign='center';
+  ctx.font='18px "Press Start 2P"'; ctx.fillText('¡FELICIDADES, SWIFTIE!', W/2, 95);
+  ctx.font='12px "Press Start 2P"'; ctx.fillText('Taylor Swift te entrega el Friendship Bracelet #13', W/2, 135);
+  ctx.fillText('en el escenario final del Eras Tour ✨', W/2, 165);
+  ctx.font='10px "Press Start 2P"'; ctx.fillStyle='#ffd166'; ctx.fillText('Presioná ESC para volver al mapa', W/2, 480);
+  ctx.textAlign='left';
+}
+
+function loop() {
+  requestAnimationFrame(loop);
+  try { update(); draw(); } catch (err) { console.error(err); }
+}
+loop();
+</script>
+</body>
+</html>

@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Gatos Pirados: Rescate en la Playa (8-Bit)</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #141b29; color: #fff;
+    font-family: 'Courier New', Courier, monospace;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  #game-wrap {
+    position: relative;
+    width: 100%; max-width: 480px;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 6px;
+  }
+  #hud-bar {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    background: #1d2b44; border: 3px solid #f7d51d; border-radius: 6px;
+    padding: 4px 10px; margin-bottom: 6px; font-weight: bold; font-size: 13px;
+    text-shadow: 2px 2px 0 #000;
+  }
+  #hud-bar span { color: #ffe066; }
+  #mute-btn {
+    background: #334e7b; color: #fff; border: 2px solid #fff; border-radius: 4px;
+    padding: 2px 7px; font-family: inherit; font-weight: bold; font-size: 12px; cursor: pointer;
+  }
+  #canvas-box {
+    position: relative; width: 100%; aspect-ratio: 4 / 5;
+    border: 4px solid #f7d51d; border-radius: 6px; overflow: hidden;
+    background: #4fc3f7;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+  }
+  canvas {
+    width: 100%; height: 100%; display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  .overlay {
+    position: absolute; inset: 0;
+    background: rgba(16, 28, 48, 0.90);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 14px; text-align: center; z-index: 10;
+  }
+  .overlay.hidden { display: none; }
+  h1 {
+    margin: 0 0 4px 0; font-size: 22px; color: #f7d51d;
+    text-shadow: 3px 3px 0 #b33939; letter-spacing: 1px;
+  }
+  h2 { margin: 0 0 10px 0; font-size: 13px; color: #b8e994; font-weight: normal; }
+  .cat-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    width: 100%; margin: 8px 0 12px 0;
+  }
+  .cat-card {
+    background: #233554; border: 3px solid #6b88b8; border-radius: 8px;
+    padding: 8px 4px; cursor: pointer; transition: transform 0.1s, border-color 0.1s;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .cat-card:hover, .cat-card.selected {
+    border-color: #f7d51d; background: #2f4a75; transform: translateY(-2px);
+  }
+  .cat-card canvas { width: 52px; height: 52px; margin-bottom: 4px; }
+  .cat-name { font-size: 11px; font-weight: bold; color: #fff; margin-bottom: 2px; }
+  .cat-perk { font-size: 9px; color: #ffe066; line-height: 1.2; }
+  .btn-primary {
+    background: #e55039; color: #fff; border: 3px solid #fff; border-radius: 6px;
+    padding: 10px 22px; font-family: inherit; font-weight: bold; font-size: 15px;
+    cursor: pointer; text-shadow: 2px 2px 0 #000; box-shadow: 0 4px 0 #7a2115;
+    margin-top: 6px;
+  }
+  .btn-primary:active { transform: translateY(2px); box-shadow: 0 2px 0 #7a2115; }
+  .btn-secondary {
+    background: #38ada9; color: #fff; border: 2px solid #fff; border-radius: 6px;
+    padding: 7px 14px; font-family: inherit; font-weight: bold; font-size: 12px;
+    cursor: pointer; text-shadow: 1px 1px 0 #000; margin-top: 8px;
+  }
+  #touch-controls {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    margin-top: 8px; padding: 0 4px;
+  }
+  .dpad { display: flex; gap: 10px; }
+  .ctrl-btn {
+    width: 58px; height: 48px; background: #2c3e50; color: #fff;
+    border: 3px solid #95a5a6; border-radius: 10px; font-size: 20px; font-weight: bold;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 0 #1a252f; cursor: pointer;
+  }
+  .ctrl-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #1a252f; background: #34495e; }
+  #rope-btn {
+    width: 138px; height: 48px; background: #e55039; color: #fff;
+    border: 3px solid #f7d51d; border-radius: 10px; font-family: inherit;
+    font-size: 13px; font-weight: bold; text-shadow: 2px 2px 0 #000;
+    box-shadow: 0 4px 0 #7a2115; cursor: pointer;
+  }
+  #rope-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #7a2115; background: #eb2f06; }
+  .hint { font-size: 10px; color: #9eb3d0; margin-top: 6px; text-align: center; }
+  .stats-box {
+    background: #1a263b; border: 2px solid #f7d51d; border-radius: 6px;
+    padding: 10px 16px; margin: 10px 0; font-size: 13px; line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrap">
+  <div id="hud-bar">
+    <div>TIEMPO: <span id="hud-time">60</span>s</div>
+    <div>RESCATES: <span id="hud-rescues">0</span></div>
+    <div>PTS: <span id="hud-score">0</span></div>
+    <button id="mute-btn">🔊</button>
+  </div>
+
+  <div id="canvas-box">
+    <canvas id="game" width="240" height="300"></canvas>
+
+    <!-- PANTALLA DE SELECCION -->
+    <div id="start-screen" class="overlay">
+      <h1>GATOS PIRADOS</h1>
+      <h2>RESCATE EN LA PLAYA • 8-BIT</h2>
+      <div style="font-size:11px; color:#f8c291; margin-bottom:4px;">Elegí a tu gata guardavidas:</div>
+      <div class="cat-grid">
+        <div class="cat-card selected" data-cat="lola">
+          <canvas id="prev-lola" width="24" height="24"></canvas>
+          <div class="cat-name">Lola Budín</div>
+          <div class="cat-perk">Soga Extra Larga</div>
+        </div>
+        <div class="cat-card" data-cat="lily">
+          <canvas id="prev-lily" width="24" height="24"></canvas>
+          <div class="cat-name">Lily</div>
+          <div class="cat-perk">Jala y corre rápido</div>
+        </div>
+        <div class="cat-card" data-cat="nebula">
+          <canvas id="prev-nebula" width="24" height="24"></canvas>
+          <div class="cat-name">Nebula Milagros</div>
+          <div class="cat-perk">Recarga rápida e inmune</div>
+        </div>
+      </div>
+      <button id="start-btn" class="btn-primary">¡A RESCATAR!</button>
+      <div class="hint">Mové con Flechas / A-D y tirá la soga con ESPACIO</div>
+    </div>
+
+    <!-- PANTALLA FINAL -->
+    <div id="end-screen" class="overlay hidden">
+      <h1>¡TIEMPO!</h1>
+      <div class="stats-box">
+        <div>Guardavidas: <b id="end-cat" style="color:#f7d51d"></b></div>
+        <div>Gatitos salvados: <b id="end-rescues" style="color:#78e08f"></b></div>
+        <div>Puntaje: <b id="end-score" style="color:#ffe066"></b></div>
+        <div>Récord: <b id="end-best" style="color:#f8a5c2"></b></div>
+      </div>
+      <div style="font-size:12px; color:#b8e994; font-style:italic; margin-bottom:6px;">
+        "¡No estaba tan profundo, caminen!"
+      </div>
+      <button id="replay-btn" class="btn-primary">JUGAR DE NUEVO</button>
+      <button id="change-btn" class="btn-secondary">CAMBIAR GATA</button>
+    </div>
+  </div>
+
+  <div id="touch-controls">
+    <div class="dpad">
+      <div class="ctrl-btn" id="btn-left">◀</div>
+      <div class="ctrl-btn" id="btn-right">▶</div>
+    </div>
+    <button id="rope-btn">¡TIRAR SOGA!</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  const W = 240, H = 300;
+  const SAND_Y = 212;
+  const SHORE_Y = 214;
+
+  // --- AUDIO 8-BIT ---
+  let audioCtx = null;
+  let muted = false;
+  function initAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function beep(freq, dur, type = 'square', vol = 0.08, slide = 0) {
+    if (muted || !audioCtx) return;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if (slide) o.frequency.linearRampToValueAtTime(slide, audioCtx.currentTime + dur);
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  }
+  const sfx = {
+    throw: () => beep(320, 0.09, 'triangle', 0.08, 620),
+    hook: () => { beep(520, 0.07, 'square', 0.07); setTimeout(() => beep(740, 0.08, 'square', 0.07), 50); },
+    rescue: () => { beep(523, 0.07, 'square', 0.08); setTimeout(() => beep(659, 0.07, 'square', 0.08), 65); setTimeout(() => beep(784, 0.14, 'square', 0.09), 130); },
+    buoy: () => { beep(660, 0.08, 'triangle', 0.09); setTimeout(() => beep(880, 0.08, 'triangle', 0.09), 60); setTimeout(() => beep(1174, 0.16, 'triangle', 0.09), 120); },
+    stun: () => beep(180, 0.22, 'sawtooth', 0.09, 75),
+    tick: () => beep(880, 0.04, 'square', 0.05),
+    end: () => { beep(440, 0.12, 'square', 0.08); setTimeout(() => beep(349, 0.12, 'square', 0.08), 130); setTimeout(() => beep(262, 0.28, 'square', 0.09), 260); }
+  };
+
+  document.getElementById('mute-btn').addEventListener('click', () => {
+    muted = !muted;
+    document.getElementById('mute-btn').textContent = muted ? '🔇' : '🔊';
+  });
+
+  // --- GATAS GUARDAVIDAS ---
+  const CATS = {
+    lola: { name: 'Lola Budín', speed: 88, ropeLen: 185, pullSpeed: 138, cooldown: 0.22, immuneTime: 0.9 },
+    lily: { name: 'Lily', speed: 122, ropeLen: 150, pullSpeed: 195, cooldown: 0.18, immuneTime: 0.9 },
+    nebula: { name: 'Nebula Milagros', speed: 100, ropeLen: 158, pullSpeed: 158, cooldown: 0.05, immuneTime: 2.0 }
+  };
+  let selectedCat = 'lola';
+
+  // --- SPRITE PIXEL ART GATAS GUARDAVIDAS ---
+  function drawPlayerCat(c, id, x, y, scale = 1, walk = 0) {
+    c.save();
+    c.translate(Math.round(x), Math.round(y));
+    c.scale(scale, scale);
+
+    // Sombra en la arena
+    c.fillStyle = 'rgba(0,0,0,0.22)';
+    c.fillRect(-8, 10, 16, 3);
+
+    const bob = walk ? (Math.sin(walk * 12) > 0 ? -1 : 0) : 0;
+
+    if (id === 'lola') {
+      // Tricolor: blanco, naranja, negro
+      c.fillStyle = '#fff5e6'; c.fillRect(-6, -4 + bob, 12, 13);
+      c.fillStyle = '#e67e22'; c.fillRect(-6, -4 + bob, 5, 5);
+      c.fillStyle = '#2d3436'; c.fillRect(1, -4 + bob, 5, 5);
+      // Orejas
+      c.fillStyle = '#e67e22'; c.fillRect(-6, -9 + bob, 4, 5);
+      c.fillStyle = '#2d3436'; c.fillRect(2, -9 + bob, 4, 5);
+      c.fillStyle = '#ffb8b8'; c.fillRect(-5, -8 + bob, 2, 2); c.fillRect(3, -8 + bob, 2, 2);
+      // Cabeza
+      c.fillStyle = '#fff5e6'; c.fillRect(-6, -6 + bob, 12, 8);
+      c.fillStyle = '#e67e22'; c.fillRect(-6, -6 + bob, 4, 3);
+      c.fillStyle = '#2d3436'; c.fillRect(2, -6 + bob, 4, 3);
+      // Ojos y nariz
+      c.fillStyle = '#27ae60'; c.fillRect(-4, -3 + bob, 2, 2); c.fillRect(2, -3 + bob, 2, 2);
+      c.fillStyle = '#000'; c.fillRect(-3, -3 + bob, 1, 2); c.fillRect(3, -3 + bob, 1, 2);
+      c.fillStyle = '#ff6b81'; c.fillRect(-1, -1 + bob, 2, 1);
+      // Cola
+      c.fillStyle = '#e67e22'; c.fillRect(6, 3 + bob, 4, 3);
+      c.fillStyle = '#2d3436'; c.fillRect(9, 1 + bob, 2, 3);
+    } else if (id === 'lily') {
+      // Atigrada completa con ojos verdes
+      c.fillStyle = '#a67c52'; c.fillRect(-6, -4 + bob, 12, 13);
+      c.fillStyle = '#5c4033';
+      c.fillRect(-6, -2 + bob, 4, 1); c.fillRect(2, -2 + bob, 4, 1);
+      c.fillRect(-5, 2 + bob, 10, 1);
+      // Orejas
+      c.fillStyle = '#a67c52'; c.fillRect(-6, -9 + bob, 4, 5); c.fillRect(2, -9 + bob, 4, 5);
+      c.fillStyle = '#5c4033'; c.fillRect(-6, -9 + bob, 2, 2); c.fillRect(4, -9 + bob, 2, 2);
+      // Cabeza
+      c.fillStyle = '#a67c52'; c.fillRect(-6, -6 + bob, 12, 8);
+      c.fillStyle = '#5c4033'; c.fillRect(-2, -6 + bob, 4, 1); c.fillRect(-1, -5 + bob, 2, 1);
+      // Ojos verdes brillantes
+      c.fillStyle = '#2ecc71'; c.fillRect(-4, -3 + bob, 2, 2); c.fillRect(2, -3 + bob, 2, 2);
+      c.fillStyle = '#000'; c.fillRect(-3, -3 + bob, 1, 2); c.fillRect(3, -3 + bob, 1, 2);
+      c.fillStyle = '#d35400'; c.fillRect(-1, -1 + bob, 2, 1);
+      // Cola
+      c.fillStyle = '#a67c52'; c.fillRect(6, 3 + bob, 5, 2);
+      c.fillStyle = '#5c4033'; c.fillRect(8, 3 + bob, 1, 2);
+    } else {
+      // Nebula Milagros: blanca y atigrada
+      c.fillStyle = '#f5f6fa'; c.fillRect(-6, -4 + bob, 12, 13);
+      c.fillStyle = '#8b6f4e'; c.fillRect(-6, -4 + bob, 5, 4); c.fillRect(2, 2 + bob, 4, 4);
+      c.fillStyle = '#5c4033'; c.fillRect(-6, -3 + bob, 3, 1); c.fillRect(3, 3 + bob, 3, 1);
+      // Orejas
+      c.fillStyle = '#8b6f4e'; c.fillRect(-6, -9 + bob, 4, 5); c.fillRect(2, -9 + bob, 4, 5);
+      c.fillStyle = '#ffb8b8'; c.fillRect(-5, -8 + bob, 2, 2); c.fillRect(3, -8 + bob, 2, 2);
+      // Cabeza
+      c.fillStyle = '#f5f6fa'; c.fillRect(-6, -6 + bob, 12, 8);
+      c.fillStyle = '#8b6f4e'; c.fillRect(-6, -6 + bob, 4, 3); c.fillRect(2, -6 + bob, 4, 3);
+      // Ojos
+      c.fillStyle = '#2ecc71'; c.fillRect(-4, -3 + bob, 2, 2); c.fillRect(2, -3 + bob, 2, 2);
+      c.fillStyle = '#000'; c.fillRect(-3, -3 + bob, 1, 2); c.fillRect(3, -3 + bob, 1, 2);
+      c.fillStyle = '#ff6b81'; c.fillRect(-1, -1 + bob, 2, 1);
+      // Cola
+      c.fillStyle = '#8b6f4e'; c.fillRect(6, 2 + bob, 4, 3);
+      c.fillStyle = '#f5f6fa'; c.fillRect(9, 2 + bob, 2, 3);
+    }
+
+    // Malla roja de guardavidas
+    c.fillStyle = '#e55039';
+    c.fillRect(-5, 3 + bob, 10, 5);
+    c.fillStyle = '#f7d51d';
+    c.fillRect(-1, 4 + bob, 2, 3);
+
+    // Patas
+    c.fillStyle = '#fff5e6';
+    const lo = walk ? Math.round(Math.sin(walk * 14) * 2) : 0;
+    c.fillRect(-5, 8 + lo, 3, 3);
+    c.fillRect(2, 8 - lo, 3, 3);
+
+    c.restore();
+  }
+
+  // Previews en tarjetas de selección
+  ['lola', 'lily', 'nebula'].forEach(id => {
+    const pc = document.getElementById('prev-' + id).getContext('2d');
+    pc.imageSmoothingEnabled = false;
+    pc.clearRect(0, 0, 24, 24);
+    drawPlayerCat(pc, id, 12, 13, 1.0, 0);
+  });
+
+  // Selección de gata
+  document.querySelectorAll('.cat-card').forEach(card => {
+    card.addEventListener('click', () => {
+      initAudio();
+      document.querySelectorAll('.cat-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      selectedCat = card.dataset.cat;
+      beep(600, 0.06, 'square', 0.06);
+    });
+  });
+
+  // --- GATITOS A RESCATAR (Artemis, Rolo, Little) ---
+  function drawKitten(c, type, x, y, waveT, rescued = false) {
+    c.save();
+    c.translate(Math.round(x), Math.round(y));
+
+    // Onda de agua si está en el mar
+    if (!rescued) {
+      c.fillStyle = 'rgba(255,255,255,0.75)';
+      const r = 8 + Math.sin(waveT * 6) * 2;
+      c.fillRect(-r, 4, r * 2, 2);
+    }
+
+    if (type === 'artemis') {
+      // Siamés tabby point con ojos azules
+      c.fillStyle = '#f5ead6'; c.fillRect(-5, -4, 10, 9);
+      c.fillStyle = '#9c8369'; c.fillRect(-5, -8, 3, 4); c.fillRect(2, -8, 3, 4);
+      c.fillStyle = '#b59a7d'; c.fillRect(-3, -3, 6, 4);
+      c.fillStyle = '#38ada9'; c.fillRect(-3, -2, 2, 2); c.fillRect(1, -2, 2, 2);
+      c.fillStyle = '#0c2461'; c.fillRect(-2, -2, 1, 1); c.fillRect(2, -2, 1, 1);
+    } else if (type === 'rolo') {
+      // Naranja ojos amarillos
+      c.fillStyle = '#e67e22'; c.fillRect(-5, -4, 10, 9);
+      c.fillStyle = '#d35400'; c.fillRect(-5, -8, 3, 4); c.fillRect(2, -8, 3, 4);
+      c.fillStyle = '#f39c12'; c.fillRect(-3, -2, 2, 2); c.fillRect(1, -2, 2, 2);
+      c.fillStyle = '#000'; c.fillRect(-2, -2, 1, 1); c.fillRect(2, -2, 1, 1);
+    } else {
+      // Little: gris y blanco ojos verdes
+      c.fillStyle = '#95a5a6'; c.fillRect(-5, -4, 10, 9);
+      c.fillStyle = '#95a5a6'; c.fillRect(-5, -8, 3, 4); c.fillRect(2, -8, 3, 4);
+      c.fillStyle = '#fff'; c.fillRect(-3, -1, 6, 4);
+      c.fillStyle = '#2ecc71'; c.fillRect(-3, -2, 2, 2); c.fillRect(1, -2, 2, 2);
+      c.fillStyle = '#000'; c.fillRect(-2, -2, 1, 1); c.fillRect(2, -2, 1, 1);
+    }
+    // Nariz
+    c.fillStyle = '#ff6b81'; c.fillRect(-1, 0, 2, 1);
+
+    // Signo de auxilio si está en el mar
+    if (!rescued && Math.sin(waveT * 8) > -0.2) {
+      c.fillStyle = '#fff'; c.fillRect(4, -14, 7, 7);
+      c.fillStyle = '#e55039'; c.fillRect(7, -13, 1, 3); c.fillRect(7, -9, 1, 1);
+    }
+    c.restore();
+  }
+
+  // --- ESTADO DEL JUEGO ---
+  let state = 'menu'; // menu | playing | over
+  let timeLeft = 60;
+  let lastTickSec = 60;
+  let score = 0;
+  let rescues = 0;
+  let combo = 0;
+  let comboTimer = 0;
+  let tGlobal = 0;
+
+  let player = { x: 120, y: 224, dir: 0, walk: 0, stun: 0, immune: 0 };
+  let rope = { state: 'idle', x: 120, y: 224, tipX: 120, tipY: 224, len: 0, maxLen: 160, caught: null, cd: 0 };
+
+  let kittens = [];
+  let hazards = [];
+  let buoys = [];
+  let walkOuts = [];
+  let floatTexts = [];
+  let clouds = [
+    { x: 20, y: 18, w: 34 }, { x: 110, y: 12, w: 46 }, { x: 195, y: 24, w: 30 }
+  ];
+  let gulls = [
+    { x: 40, y: 38, s: 18 }, { x: 170, y: 28, s: -22 }
+  ];
+
+  const KITTEN_NAMES = { artemis: 'Artemis', rolo: 'Rolo', little: 'Little' };
+  const JOKES = [
+    '¡No estaba tan profundo, caminen!',
+    '¡Me mojé la colita!',
+    '¡Gracias, ahora me seco!'
+  ];
+
+  let spawnKittenT = 0.6;
+  let spawnHazardT = 2.0;
+  let spawnBuoyT = 9.0;
+
+  const keys = { left: false, right: false };
+
+  function resetGame() {
+    const cfg = CATS[selectedCat];
+    state = 'playing';
+    timeLeft = 60; lastTickSec = 60;
+    score = 0; rescues = 0; combo = 0; comboTimer = 0;
+    player = { x: 120, y: 224, dir: 0, walk: 0, stun: 0, immune: 0 };
+    rope = { state: 'idle', x: 120, y: 224, tipX: 120, tipY: 224, len: 0, maxLen: cfg.ropeLen, caught: null, cd: 0 };
+    kittens = []; hazards = []; buoys = []; walkOuts = []; floatTexts = [];
+    spawnKittenT = 0.2; spawnHazardT = 1.8; spawnBuoyT = 8.0;
+    // Dos gatitos iniciales
+    spawnKitten();
+    spawnKitten();
+    updateHUD();
+  }
+
+  function spawnKitten() {
+    const types = ['artemis', 'rolo', 'little'];
+    const type = types[Math.floor(Math.random() * types.length)];
+    kittens.push({
+      type,
+      x: 24 + Math.random() * (W - 48),
+      y: 78 + Math.random() * 96,
+      vx: (Math.random() < 0.5 ? -1 : 1) * (10 + Math.random() * 14),
+      phase: Math.random() * Math.PI * 2,
+      life: 16
+    });
+  }
+
+  function spawnHazard() {
+    const kind = Math.random() < 0.5 ? 'crab' : 'jelly';
+    const fromLeft = Math.random() < 0.5;
+    hazards.push({
+      kind,
+      x: fromLeft ? -10 : W + 10,
+      y: kind === 'crab' ? 206 : (88 + Math.random() * 95),
+      vx: (fromLeft ? 1 : -1) * (kind === 'crab' ? 36 : 24),
+      phase: Math.random() * 6
+    });
+  }
+
+  function spawnBuoy() {
+    buoys.push({
+      x: 30 + Math.random() * (W - 60),
+      y: 80 + Math.random() * 88,
+      vx: (Math.random() < 0.5 ? -1 : 1) * 14,
+      phase: 0, life: 12
+    });
+  }
+
+  function throwRope() {
+    if (state !== 'playing') return;
+    if (player.stun > 0 || rope.state !== 'idle' || rope.cd > 0) return;
+    initAudio();
+    rope.state = 'out';
+    rope.x = player.x;
+    rope.y = player.y - 6;
+    rope.tipX = player.x;
+    rope.tipY = player.y - 6;
+    rope.len = 0;
+    rope.caught = null;
+    rope.maxLen = CATS[selectedCat].ropeLen;
+    sfx.throw();
+  }
+
+  function addFloatText(text, x, y, color = '#fff') {
+    floatTexts.push({ text, x, y, color, life: 1.6 });
+  }
+
+  function updateHUD() {
+    document.getElementById('hud-time').textContent = Math.ceil(timeLeft);
+    document.getElementById('hud-rescues').textContent = rescues;
+    document.getElementById('hud-score').textContent = score;
+  }
+
+  // --- CONTROLES ---
+  window.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+    if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+      e.preventDefault();
+      throwRope();
+    }
+  });
+  window.addEventListener('keyup', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+  });
+
+  const btnLeft = document.getElementById('btn-left');
+  const btnRight = document.getElementById('btn-right');
+  const ropeBtn = document.getElementById('rope-btn');
+
+  btnLeft.addEventListener('pointerdown', e => { e.preventDefault(); keys.left = true; });
+  btnLeft.addEventListener('pointerup', e => { e.preventDefault(); keys.left = false; });
+  btnLeft.addEventListener('pointerleave', () => keys.left = false);
+  btnLeft.addEventListener('pointercancel', () => keys.left = false);
+
+  btnRight.addEventListener('pointerdown', e => { e.preventDefault(); keys.right = true; });
+  btnRight.addEventListener('pointerup', e => { e.preventDefault(); keys.right = false; });
+  btnRight.addEventListener('pointerleave', () => keys.right = false);
+  btnRight.addEventListener('pointercancel', () => keys.right = false);
+
+  ropeBtn.addEventListener('pointerdown', e => { e.preventDefault(); throwRope(); });
+
+  document.getElementById('start-btn').addEventListener('click', () => {
+    initAudio();
+    document.getElementById('start-screen').classList.add('hidden');
+    resetGame();
+  });
+  document.getElementById('replay-btn').addEventListener('click', () => {
+    initAudio();
+    document.getElementById('end-screen').classList.add('hidden');
+    resetGame();
+  });
+  document.getElementById('change-btn').addEventListener('click', () => {
+    document.getElementById('end-screen').classList.add('hidden');
+    document.getElementById('start-screen').classList.remove('hidden');
+    state = 'menu';
+  });
+
+  // --- UPDATE ---
+  function update(dt) {
+    tGlobal += dt;
+    clouds.forEach(cl => { cl.x += 6 * dt; if (cl.x > W + 10) cl.x = -cl.w - 10; });
+    gulls.forEach(g => { g.x += g.s * dt; if (g.x > W + 16) g.x = -16; if (g.x < -16) g.x = W + 16; });
+
+    if (state !== 'playing') return;
+
+    timeLeft -= dt;
+    if (timeLeft <= 5 && Math.ceil(timeLeft) < lastTickSec && timeLeft > 0) {
+      sfx.tick();
+    }
+    lastTickSec = Math.ceil(timeLeft);
+
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      state = 'over';
+      sfx.end();
+      const bestKey = 'gatos_pirados_best';
+      const prevBest = parseInt(localStorage.getItem(bestKey) || '0', 10);
+      const best = Math.max(prevBest, score);
+      localStorage.setItem(bestKey, String(best));
+      document.getElementById('end-cat').textContent = CATS[selectedCat].name;
+      document.getElementById('end-rescues').textContent = rescues;
+      document.getElementById('end-score').textContent = score;
+      document.getElementById('end-best').textContent = best;
+      document.getElementById('end-screen').classList.remove('hidden');
+      updateHUD();
+      return;
+    }
+
+    const cfg = CATS[selectedCat];
+    if (rope.cd > 0) rope.cd -= dt;
+    if (player.stun > 0) player.stun -= dt;
+    if (player.immune > 0) player.immune -= dt;
+    if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) combo = 0; }
+
+    // Movimiento jugador (solo si no está tirando soga o aturdida)
+    let move = 0;
+    if (player.stun <= 0 && rope.state === 'idle') {
+      if (keys.left) move -= 1;
+      if (keys.right) move += 1;
+      player.x += move * cfg.speed * dt;
+      player.x = Math.max(18, Math.min(W - 18, player.x));
+      if (move !== 0) player.walk += dt; else player.walk = 0;
+    }
+
+    // Soga salvavidas
+    if (rope.state === 'out') {
+      rope.len += 250 * dt;
+      rope.tipY = rope.y - rope.len;
+      // Check boyas doradas
+      for (let i = buoys.length - 1; i >= 0; i--) {
+        const b = buoys[i];
+        if (Math.hypot(rope.tipX - b.x, rope.tipY - b.y) < 15) {
+          rope.caught = { kind: 'buoy', data: b };
+          buoys.splice(i, 1);
+          rope.state = 'pull';
+          sfx.buoy();
+          break;
+        }
+      }
+      // Check gatitos
+      if (rope.state === 'out') {
+        for (let i = kittens.length - 1; i >= 0; i--) {
+          const k = kittens[i];
+          if (Math.hypot(rope.tipX - k.x, rope.tipY - k.y) < 16) {
+            rope.caught = { kind: 'kitten', data: k };
+            kittens.splice(i, 1);
+            rope.state = 'pull';
+            sfx.hook();
+            break;
+          }
+        }
+      }
+      if (rope.state === 'out' && (rope.len >= rope.maxLen || rope.tipY <= 56)) {
+        rope.state = 'pull';
+      }
+    } else if (rope.state === 'pull') {
+      const pullSpd = rope.caught ? cfg.pullSpeed : 260;
+      rope.len -= pullSpd * dt;
+      rope.tipY = rope.y - rope.len;
+      if (rope.caught) {
+        rope.caught.data.x = rope.tipX;
+        rope.caught.data.y = rope.tipY;
+      }
+      if (rope.len <= 0) {
+        rope.len = 0;
+        rope.tipY = rope.y;
+        if (rope.caught) {
+          if (rope.caught.kind === 'kitten') {
+            rescues++;
+            combo++;
+            comboTimer = 4.2;
+            const pts = 100 + (combo > 1 ? (combo - 1) * 50 : 0);
+            score += pts;
+            sfx.rescue();
+            const joke = JOKES[rescues % JOKES.length];
+            addFloatText('+' + pts + (combo > 1 ? ' x' + combo : ''), player.x, player.y - 26, '#ffe066');
+            addFloatText(joke, Math.max(70, Math.min(W - 70, player.x)), 190, '#b8e994');
+            walkOuts.push({
+              type: rope.caught.data.type,
+              x: player.x, y: 224,
+              vx: player.x < W / 2 ? -42 : 42,
+              t: 0
+            });
+          } else if (rope.caught.kind === 'buoy') {
+            score += 200;
+            timeLeft = Math.min(60, timeLeft + 4);
+            addFloatText('¡BOYA +200 +4s!', player.x, player.y - 28, '#f7d51d');
+          }
+          rope.caught = null;
+        }
+        rope.state = 'idle';
+        rope.cd = cfg.cooldown;
+      }
+    }
+
+    // Spawns
+    spawnKittenT -= dt;
+    if (spawnKittenT <= 0 && kittens.length < 5) {
+      spawnKitten();
+      spawnKittenT = 1.6 + Math.random() * 1.4;
+    }
+    spawnHazardT -= dt;
+    if (spawnHazardT <= 0 && hazards.length < 3) {
+      spawnHazard();
+      spawnHazardT = 3.2 + Math.random() * 2.2;
+    }
+    spawnBuoyT -= dt;
+    if (spawnBuoyT <= 0 && buoys.length < 1) {
+      spawnBuoy();
+      spawnBuoyT = 11 + Math.random() * 5;
+    }
+
+    // Actualizar gatitos
+    for (let i = kittens.length - 1; i >= 0; i--) {
+      const k = kittens[i];
+      k.x += k.vx * dt;
+      k.phase += dt;
+      k.life -= dt;
+      if (k.x < 16 || k.x > W - 16) k.vx *= -1;
+      if (k.life <= 0) kittens.splice(i, 1);
+    }
+
+    // Actualizar boyas
+    for (let i = buoys.length - 1; i >= 0; i--) {
+      const b = buoys[i];
+      b.x += b.vx * dt;
+      b.phase += dt;
+      b.life -= dt;
+      if (b.x < 18 || b.x > W - 18) b.vx *= -1;
+      if (b.life <= 0) buoys.splice(i, 1);
+    }
+
+    // Actualizar peligros (cangrejos en la arena / medusas en el agua)
+    for (let i = hazards.length - 1; i >= 0; i--) {
+      const h = hazards[i];
+      h.x += h.vx * dt;
+      h.phase += dt;
+      if (h.kind === 'crab' && player.immune <= 0 && Math.abs(h.x - player.x) < 14 && Math.abs(h.y - (player.y - 14)) < 18) {
+        player.stun = 0.85;
+        player.immune = cfg.immuneTime;
+        sfx.stun();
+        addFloatText('¡AY! CANGREJO', player.x, player.y - 24, '#ff6b6b');
+      }
+      if (h.kind === 'jelly' && rope.state === 'out' && player.immune <= 0 && Math.hypot(h.x - rope.tipX, h.y - rope.tipY) < 13) {
+        rope.state = 'pull';
+        player.stun = 0.45;
+        player.immune = cfg.immuneTime * 0.7;
+        sfx.stun();
+        addFloatText('¡MEDUSA!', rope.tipX, rope.tipY - 10, '#ff9ff3');
+      }
+      if (h.x < -20 || h.x > W + 20) hazards.splice(i, 1);
+    }
+
+    // Gatitos rescatados caminando
+    for (let i = walkOuts.length - 1; i >= 0; i--) {
+      const w = walkOuts[i];
+      w.x += w.vx * dt;
+      w.t += dt;
+      if (w.x < -16 || w.x > W + 16) walkOuts.splice(i, 1);
+    }
+
+    // Textos flotantes
+    for (let i = floatTexts.length - 1; i >= 0; i--) {
+      const f = floatTexts[i];
+      f.y -= 18 * dt;
+      f.life -= dt;
+      if (f.life <= 0) floatTexts.splice(i, 1);
+    }
+
+    updateHUD();
+  }
+
+  // --- DIBUJADO ---
+  function drawBackground() {
+    // Cielo
+    ctx.fillStyle = '#48dbfb'; ctx.fillRect(0, 0, W, 56);
+    ctx.fillStyle = '#7ed6df'; ctx.fillRect(0, 38, W, 18);
+
+    // Sol pixelado
+    ctx.fillStyle = '#f9ca24'; ctx.fillRect(194, 8, 22, 22);
+    ctx.fillStyle = '#f6e58d'; ctx.fillRect(198, 12, 14, 14);
+
+    // Nubes
+    ctx.fillStyle = '#ffffff';
+    clouds.forEach(cl => {
+      ctx.fillRect(Math.round(cl.x), cl.y, cl.w, 8);
+      ctx.fillRect(Math.round(cl.x) + 6, cl.y - 4, cl.w - 12, 4);
+    });
+
+    // Gaviotas
+    ctx.fillStyle = '#2c3e50';
+    gulls.forEach(g => {
+      const gx = Math.round(g.x), gy = g.y + Math.round(Math.sin(tGlobal * 6 + g.x) * 2);
+      ctx.fillRect(gx - 3, gy, 2, 1);
+      ctx.fillRect(gx - 1, gy + 1, 2, 1);
+      ctx.fillRect(gx + 1, gy, 2, 1);
+    });
+
+    // Mar por franjas de profundidad
+    ctx.fillStyle = '#0a3d62'; ctx.fillRect(0, 56, W, 38);
+    ctx.fillStyle = '#1e3799'; ctx.fillRect(0, 94, W, 38);
+    ctx.fillStyle = '#0c84b7'; ctx.fillRect(0, 132, W, 42);
+    ctx.fillStyle = '#38ada9'; ctx.fillRect(0, 174, W, 38);
+
+    // Olas animadas
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    for (let row = 0; row < 4; row++) {
+      const wy = 70 + row * 34;
+      const shift = Math.sin(tGlobal * 2 + row) * 14;
+      for (let x = -10; x < W + 20; x += 48) {
+        ctx.fillRect(Math.round(x + shift), wy, 18, 2);
+      }
+    }
+
+    // Espuma en la orilla
+    ctx.fillStyle = '#dff9fb';
+    for (let x = 0; x < W; x += 12) {
+      const fy = SHORE_Y - 5 + Math.round(Math.sin(tGlobal * 4 + x * 0.1) * 2);
+      ctx.fillRect(x, fy, 12, 6);
+    }
+
+    // Arena dorada
+    ctx.fillStyle = '#f6e58d'; ctx.fillRect(0, SAND_Y, W, H - SAND_Y);
+    ctx.fillStyle = '#f9ca24'; ctx.fillRect(0, SAND_Y + 34, W, H - (SAND_Y + 34));
+    // Puntitos de arena
+    ctx.fillStyle = '#e1b12c';
+    for (let i = 0; i < 36; i++) {
+      ctx.fillRect((i * 47) % W, SAND_Y + 8 + ((i * 23) % 74), 2, 2);
+    }
+
+    // Casilla amarilla de guardavidas "GATOS PIRADOS" (arriba a la izquierda en la arena)
+    ctx.fillStyle = '#8b5a2b'; // patas madera
+    ctx.fillRect(10, 232, 4, 48); ctx.fillRect(42, 232, 4, 48);
+    // Escalera
+    ctx.fillStyle = '#a67c52';
+    ctx.fillRect(46, 238, 10, 2); ctx.fillRect(46, 246, 10, 2); ctx.fillRect(46, 254, 10, 2); ctx.fillRect(46, 262, 10, 2);
+    // Caseta amarilla
+    ctx.fillStyle = '#f7d51d'; ctx.fillRect(8, 214, 40, 22);
+    ctx.fillStyle = '#b7950b'; ctx.fillRect(8, 214, 40, 3);
+    ctx.fillStyle = '#e55039'; ctx.fillRect(4, 210, 48, 4); // techo
+    ctx.fillStyle = '#fff'; ctx.fillRect(14, 220, 28, 10);
+    ctx.fillStyle = '#e55039';
+    ctx.font = 'bold 5px monospace';
+    ctx.fillText('GATOS', 19, 225);
+    ctx.fillText('PIRADOS', 16, 229);
+
+    // Sombrilla de rayas (derecha)
+    ctx.fillStyle = '#7f8c8d'; ctx.fillRect(202, 228, 2, 30);
+    ctx.fillStyle = '#e55039'; ctx.fillRect(184, 218, 38, 12);
+    ctx.fillStyle = '#fff'; ctx.fillRect(191, 218, 8, 12); ctx.fillRect(207, 218, 8, 12);
+    // Toalla y balde
+    ctx.fillStyle = '#3498db'; ctx.fillRect(172, 266, 24, 12);
+    ctx.fillStyle = '#fff'; ctx.fillRect(172, 270, 24, 2);
+    ctx.fillStyle = '#ff6b81'; ctx.fillRect(204, 268, 7, 8);
+    ctx.fillStyle = '#f7d51d'; ctx.fillRect(205, 266, 5, 2);
+  }
+
+  function draw() {
+    drawBackground();
+
+    // Gatitos en el mar
+    kittens.forEach(k => drawKitten(ctx, k.type, k.x, k.y, k.phase, false));
+
+    // Boyas doradas
+    buoys.forEach(b => {
+      const by = Math.round(b.y + Math.sin(b.phase * 5) * 2);
+      ctx.fillStyle = '#f7d51d'; ctx.fillRect(Math.round(b.x) - 6, by - 6, 12, 12);
+      ctx.fillStyle = '#0c84b7'; ctx.fillRect(Math.round(b.x) - 3, by - 3, 6, 6);
+      ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(b.x) - 6, by - 1, 3, 2); ctx.fillRect(Math.round(b.x) + 3, by - 1, 3, 2);
+    });
+
+    // Medusas y cangrejos
+    hazards.forEach(h => {
+      const hx = Math.round(h.x), hy = Math.round(h.y);
+      if (h.kind === 'jelly') {
+        ctx.fillStyle = '#ff9ff3'; ctx.fillRect(hx - 5, hy - 4, 10, 6);
+        ctx.fillStyle = '#f368e0';
+        const w = Math.sin(h.phase * 8) > 0 ? 1 : -1;
+        ctx.fillRect(hx - 4, hy + 2, 2, 5 + w);
+        ctx.fillRect(hx - 1, hy + 2, 2, 6 - w);
+        ctx.fillRect(hx + 2, hy + 2, 2, 5 + w);
+      } else {
+        ctx.fillStyle = '#eb2f06'; ctx.fillRect(hx - 5, hy - 3, 10, 6);
+        ctx.fillRect(hx - 8, hy - 5, 3, 3); ctx.fillRect(hx + 5, hy - 5, 3, 3);
+        ctx.fillStyle = '#000'; ctx.fillRect(hx - 2, hy - 2, 1, 1); ctx.fillRect(hx + 1, hy - 2, 1, 1);
+      }
+    });
+
+    // Gatitos saliendo caminando indignados
+    walkOuts.forEach(w => drawKitten(ctx, w.type, w.x, w.y, w.t, true));
+
+    // Mira pixelada cuando la soga está lista
+    if (state === 'playing' && rope.state === 'idle') {
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      for (let y = player.y - 18; y > Math.max(58, player.y - CATS[selectedCat].ropeLen); y -= 12) {
+        ctx.fillRect(Math.round(player.x) - 1, Math.round(y), 2, 4);
+      }
+    }
+
+    // Soga y aro salvavidas rojo/blanco
+    if (rope.state !== 'idle') {
+      ctx.fillStyle = '#d2b48c';
+      const steps = Math.max(1, Math.floor(rope.len / 4));
+      for (let i = 0; i <= steps; i++) {
+        const py = rope.y - (rope.len * i / steps);
+        ctx.fillRect(Math.round(rope.x) - 1, Math.round(py), 2, 3);
+      }
+      // Aro salvavidas
+      const rx = Math.round(rope.tipX), ry = Math.round(rope.tipY);
+      ctx.fillStyle = '#e55039'; ctx.fillRect(rx - 6, ry - 6, 12, 12);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(rx - 6, ry - 1, 12, 2);
+      ctx.fillRect(rx - 1, ry - 6, 2, 12);
+      ctx.fillStyle = '#0c84b7'; ctx.fillRect(rx - 3, ry - 3, 6, 6);
+      if (rope.caught && rope.caught.kind === 'kitten') {
+        drawKitten(ctx, rope.caught.data.type, rx, ry, tGlobal, false);
+      }
+    }
+
+    // Jugadora
+    if (!(player.immune > 0 && Math.floor(tGlobal * 14) % 2 === 0)) {
+      drawPlayerCat(ctx, selectedCat, player.x, player.y, 1.15, player.walk);
+    }
+
+    // Textos flotantes
+    ctx.font = 'bold 7px monospace';
+    ctx.textAlign = 'center';
+    floatTexts.forEach(f => {
+      ctx.fillStyle = '#000'; ctx.fillText(f.text, Math.round(f.x) + 1, Math.round(f.y) + 1);
+      ctx.fillStyle = f.color; ctx.fillText(f.text, Math.round(f.x), Math.round(f.y));
+    });
+    ctx.textAlign = 'left';
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
