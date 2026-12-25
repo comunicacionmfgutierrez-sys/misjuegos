@@ -1,15 +1,19 @@
+```html
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Lean Arcade</title>
+  <title>Arcade de Leandro</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/jpeg" href="icon.jpg">
   <link rel="apple-touch-icon" href="icon.jpg">
   <meta name="theme-color" content="#12121a">
   <style>
+    /* Reseteo básico para consistencia en todos los celulares */
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    /* Estilo general del fondo y tipografía */
     body {
       font-family: system-ui, -apple-system, sans-serif;
       background: #12121a;
@@ -18,8 +22,11 @@
       text-align: center;
       min-height: 100vh;
     }
+
     h1 { font-size: 1.6rem; margin-bottom: 6px; color: #ffd166; }
     p { font-size: 0.9rem; color: #a0a0b8; margin-bottom: 24px; }
+
+    /* Grilla de 2 columnas adaptable a pantallas móviles */
     .grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -27,6 +34,8 @@
       max-width: 480px;
       margin: 0 auto 30px auto;
     }
+
+    /* Tarjetas de cada minijuego */
     .game-card {
       display: flex;
       flex-direction: column;
@@ -43,10 +52,13 @@
       min-height: 108px;
       transition: transform 0.1s ease, border-color 0.2s ease;
     }
+
+    /* Efecto táctil al presionar */
     .game-card:active {
       transform: scale(0.95);
       border-color: #ffd166;
     }
+
     .emoji { font-size: 2.1rem; margin-bottom: 8px; }
   </style>
 </head>
@@ -68,7 +80,7 @@
     <a class="game-card" href="tetris_de_michis_continuos (3).html"><span class="emoji">🧱</span>Tetris de Michis</a>
 
     <!-- Juegos nuevos -->
-    <a class="game-card" href="GATITO SIRENA 8BIT.HTML"><span class="emoji">🪐</span>Gatito Sirena 8bit</a>
+    <a class="game-card" href="ARTEMIS II-MISIÓN SISTEMA SOLAR.html"><span class="emoji">🪐</span>Artemis II: Misión Solar</a>
     <a class="game-card" href="AVENTURA FELINA.html"><span class="emoji">🐾</span>Aventura Felina</a>
     <a class="game-card" href="gatito_sobre_hielo_camino_a_milano_cortina_2026.html"><span class="emoji">⛸️</span>Gatito sobre Hielo</a>
     <a class="game-card" href="LOS MICHIS-VIDA 16BITS.html"><span class="emoji">👾</span>Los Michis: Vida 16-bits</a>
@@ -76,12 +88,15 @@
     <a class="game-card" href="CATS GP.html"><span class="emoji">🏎️</span>Cats GP</a>
     <a class="game-card" href="volver_al_michi_futuro.html"><span class="emoji">⚡</span>Volver al Michi Futuro</a>
     <a class="game-card" href="gatitos_en_apuros_1_1_con_salto_gigante.html"><span class="emoji">🦘</span>Gatitos en Apuros</a>
+    <a class="game-card" href="La Batalla del Sabor - Cañoncitos de Membrillo.html"><span class="emoji">🥐</span>La Batalla del Sabor</a>
   </div>
 
   <script>
+    // Registra el Service Worker para que el celular reconozca la app como instalable (PWA)
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }
   </script>
 </body>
 </html>
+```
