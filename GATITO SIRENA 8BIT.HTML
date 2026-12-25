@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Gatito Sirena: Reino 8-Bit</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  body {
+    background: #070b1a;
+    color: #fff;
+    font-family: 'Press Start 2P', monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+    touch-action: none;
+  }
+  #wrap {
+    position: relative;
+    width: min(100vw, 960px);
+    aspect-ratio: 16 / 9;
+    border: 4px solid #38bdf8;
+    box-shadow: 0 0 32px rgba(56, 189, 248, 0.35);
+    background: #0b1930;
+    image-rendering: pixelated;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  #muteBtn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 10;
+    background: rgba(7, 11, 26, 0.75);
+    color: #fde047;
+    border: 2px solid #fde047;
+    font-family: inherit;
+    font-size: 9px;
+    padding: 5px 8px;
+    cursor: pointer;
+  }
+  #touchControls {
+    display: none;
+    width: min(100vw, 960px);
+    padding: 10px 14px;
+    justify-content: space-between;
+    align-items: center;
+  }
+  @media (pointer: coarse), (max-width: 768px) {
+    #touchControls { display: flex; }
+  }
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 46px);
+    grid-template-rows: repeat(2, 46px);
+    gap: 6px;
+  }
+  .btn {
+    background: rgba(56, 189, 248, 0.2);
+    border: 2px solid #38bdf8;
+    color: #fff;
+    font-family: inherit;
+    font-size: 14px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn:active { background: rgba(56, 189, 248, 0.55); }
+  #btnDash {
+    width: 92px;
+    height: 92px;
+    border-radius: 50%;
+    border-color: #f472b6;
+    background: rgba(244, 114, 182, 0.25);
+    font-size: 10px;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #btnDash:active { background: rgba(244, 114, 182, 0.6); }
+  .hint {
+    margin-top: 8px;
+    font-size: 9px;
+    color: #93c5fd;
+    text-align: center;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <button id="muteBtn">♪ ON</button>
+  <canvas id="game" width="320" height="180"></canvas>
+</div>
+<div id="touchControls">
+  <div class="dpad">
+    <div></div><div class="btn" data-k="ArrowUp">▲</div><div></div>
+    <div class="btn" data-k="ArrowLeft">◀</div><div class="btn" data-k="ArrowDown">▼</div><div class="btn" data-k="ArrowRight">▶</div>
+  </div>
+  <div class="btn" id="btnDash" data-k="Space"><span>DASH</span><span>🫧</span></div>
+</div>
+<div class="hint">FLECHAS / WASD: Nadar &nbsp;|&nbsp; ESPACIO: Dash de Burbuja &nbsp;|&nbsp; ENTER: Iniciar</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+const W = 320, H = 180;
+
+// --- AUDIO CHIPTUNE ---
+let audioCtx = null;
+let muted = false;
+let musicTimer = 0;
+let noteIdx = 0;
+
+function initAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function beep(freq, dur = 0.08, type = 'square', vol = 0.06, slide = 0) {
+  if (muted || !audioCtx) return;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), audioCtx.currentTime + dur);
+  g.gain.setValueAtTime(vol, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(); o.stop(audioCtx.currentTime + dur);
+}
+
+const sfx = {
+  pearl: () => { beep(880, 0.06, 'square', 0.05); setTimeout(() => beep(1320, 0.08, 'square', 0.05), 40); },
+  dash: () => beep(320, 0.14, 'triangle', 0.08, 420),
+  hurt: () => beep(200, 0.22, 'sawtooth', 0.09, -140),
+  shield: () => { beep(520, 0.12, 'triangle', 0.08, -220); },
+  powerup: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.09, 'square', 0.06), i * 55)),
+  shoot: () => beep(980, 0.05, 'triangle', 0.04, -300),
+  hitBoss: () => beep(160, 0.1, 'square', 0.08, 80),
+  win: () => [523, 659, 784, 659, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.18, 'square', 0.07), i * 110))
+};
+
+const melodies = [
+  [392, 440, 494, 523, 494, 440, 392, 330], // Nivel 1
+  [330, 392, 415, 494, 415, 392, 311, 330], // Nivel 2
+  [262, 311, 349, 392, 349, 311, 247, 262]  // Nivel 3
+];
+
+document.getElementById('muteBtn').onclick = () => {
+  muted = !muted;
+  document.getElementById('muteBtn').textContent = muted ? '♪ OFF' : '♪ ON';
+};
+
+// --- CONTROLES ---
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  initAudio();
+  if (e.code === 'Enter' || e.code === 'Space') {
+    if (state === 'title') startGame();
+    else if (state === 'gameover' || state === 'victory') startGame();
+  }
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+document.querySelectorAll('[data-k]').forEach(el => {
+  const code = el.dataset.k;
+  el.addEventListener('touchstart', e => { e.preventDefault(); initAudio(); keys[code] = true; if (state === 'title' && code === 'Space') startGame(); }, { passive: false });
+  el.addEventListener('touchend', e => { e.preventDefault(); keys[code] = false; }, { passive: false });
+});
+canvas.addEventListener('pointerdown', () => {
+  initAudio();
+  if (state === 'title' || state === 'gameover' || state === 'victory') startGame();
+});
+
+// --- ESTADO DEL JUEGO ---
+let state = 'title'; // title, play, levelup, bossIntro, cutscene, victory, gameover
+let level = 1;
+let score = 0;
+let time = 0;
+let levelDist = 0;
+const levelTargets = [0, 950, 1250, 1000];
+let stateTimer = 0;
+
+let player = {};
+let boss = null;
+let enemies = [];
+let pearls = [];
+let powerups = [];
+let bullets = [];
+let bossShots = [];
+let particles = [];
+let floatTexts = [];
+let bgBubbles = [];
+
+function initBgBubbles() {
+  bgBubbles = [];
+  for (let i = 0; i < 28; i++) {
+    bgBubbles.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: Math.random() < 0.7 ? 1 : 2,
+      s: 0.25 + Math.random() * 0.55
+    });
+  }
+}
+initBgBubbles();
+
+function resetPlayer() {
+  player = {
+    x: 42, y: 88, w: 20, h: 12,
+    hp: 4, maxHp: 4,
+    inv: 0,
+    dash: 0, dashCd: 0, dashMaxCd: 90,
+    shield: false,
+    magnet: 0,
+    turbo: 0,
+    trident: 0,
+    shootCd: 0,
+    hasCrown: false
+  };
+}
+
+function startGame() {
+  level = 1;
+  score = 0;
+  levelDist = 0;
+  enemies = []; pearls = []; powerups = []; bullets = []; bossShots = []; particles = []; floatTexts = [];
+  boss = null;
+  resetPlayer();
+  state = 'play';
+}
+
+function spawnText(x, y, txt, color = '#fde047') {
+  floatTexts.push({ x, y, txt, color, life: 50 });
+}
+
+function burst(x, y, color, n = 8, speed = 1.6) {
+  for (let i = 0; i < n; i++) {
+    const a = (Math.PI * 2 * i) / n + Math.random() * 0.4;
+    particles.push({
+      x, y,
+      vx: Math.cos(a) * (0.4 + Math.random() * speed),
+      vy: Math.sin(a) * (0.4 + Math.random() * speed),
+      life: 18 + Math.random() * 14,
+      color,
+      size: Math.random() < 0.5 ? 2 : 1
+    });
+  }
+}
+
+// --- SPRITES 8-BIT ---
+function drawMermaidCat(x, y, p, t) {
+  ctx.save();
+  ctx.translate(Math.floor(x), Math.floor(y));
+  if (p.inv > 0 && Math.floor(t / 4) % 2 === 0) ctx.globalAlpha = 0.45;
+
+  // Aura Turbo
+  if (p.turbo > 0) {
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(-5 - (Math.floor(t) % 3), 4, 4, 2);
+    ctx.fillRect(-7 - (Math.floor(t) % 4), 7, 5, 2);
+  }
+
+  // Cola de sirena animada
+  const sway = Math.round(Math.sin(t * 0.25) * 2);
+  ctx.fillStyle = '#0ea5e9';
+  ctx.fillRect(0, 4 + sway * 0.3, 6, 5);
+  ctx.fillStyle = '#22d3ee';
+  ctx.fillRect(1, 5 + sway * 0.3, 4, 3);
+  // Aleta caudal
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(-5, 2 + sway, 5, 3);
+  ctx.fillRect(-5, 7 + sway, 5, 3);
+  ctx.fillStyle = '#bae6fd';
+  ctx.fillRect(-4, 3 + sway, 2, 1);
+
+  // Cuerpo gatito gris y blanco
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(6, 2, 11, 9);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(8, 6, 8, 5); // pancita blanca
+  // Cabeza
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(11, -1, 10, 10);
+  // Manchas / orejas
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(11, -4, 3, 3);
+  ctx.fillRect(17, -4, 3, 3);
+  ctx.fillStyle = '#f9a8d4';
+  ctx.fillRect(12, -3, 1, 2);
+  ctx.fillRect(18, -3, 1, 2);
+  // Cara blanca
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(14, 3, 6, 5);
+  // Ojos y nariz
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(16, 2, 2, 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(16, 2, 1, 1);
+  ctx.fillStyle = '#f472b6';
+  ctx.fillRect(19, 4, 2, 1);
+  // Patita
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(14, 9, 3, 2);
+
+  // Corona real si ya ganó
+  if (p.hasCrown) {
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(12, -7, 8, 3);
+    ctx.fillRect(12, -9, 2, 2);
+    ctx.fillRect(15, -10, 2, 3);
+    ctx.fillRect(18, -9, 2, 2);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(15, -6, 2, 1);
+  }
+
+  // Escudo de Burbuja
+  if (p.shield) {
+    ctx.strokeStyle = 'rgba(103, 232, 249, 0.85)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(9, 4, 15 + Math.sin(t * 0.2) * 1, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(207, 250, 254, 0.7)';
+    ctx.fillRect(1, -6, 3, 2);
+  }
+
+  // Halo Imán
+  if (p.magnet > 0) {
+    ctx.strokeStyle = 'rgba(244, 114, 182, 0.65)';
+    ctx.beginPath();
+    ctx.arc(9, 4, 19 + (t % 8), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawEnemy(e, t) {
+  ctx.save();
+  ctx.translate(Math.floor(e.x), Math.floor(e.y));
+  if (e.type === 'crab') {
+    const snap = Math.floor(t / 10) % 2;
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(2, 2, 10, 7);
+    ctx.fillRect(0, 0 + snap, 3, 3);
+    ctx.fillRect(11, 0 + (1 - snap), 3, 3);
+    ctx.fillRect(1, 9, 2, 2);
+    ctx.fillRect(11, 9, 2, 2);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(4, 3, 2, 2);
+    ctx.fillRect(8, 3, 2, 2);
+  } else if (e.type === 'jelly') {
+    const pulse = Math.sin(t * 0.18 + e.phase) * 1.5;
+    ctx.fillStyle = level === 2 ? '#e879f9' : '#c084fc';
+    ctx.fillRect(1, 0, 10, 6);
+    ctx.fillRect(3, -1, 6, 2);
+    ctx.fillStyle = '#fae8ff';
+    ctx.fillRect(3, 1, 2, 2);
+    ctx.fillStyle = '#a855f7';
+    ctx.fillRect(2, 6, 2, 5 + pulse);
+    ctx.fillRect(5, 6, 2, 6 - pulse);
+    ctx.fillRect(8, 6, 2, 5 + pulse);
+  } else if (e.type === 'puffer') {
+    const puff = 1 + Math.max(0, Math.sin(t * 0.1 + e.phase)) * 0.35;
+    ctx.scale(puff, puff);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(1, 1, 10, 9);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(2, 6, 8, 4);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(0, 4, 2, 2);
+    ctx.fillRect(10, 4, 2, 2);
+    ctx.fillRect(5, -1, 2, 2);
+    ctx.fillRect(5, 10, 2, 2);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(3, 3, 2, 2);
+  } else if (e.type === 'urchin') {
+    ctx.fillStyle = '#312e81';
+    ctx.fillRect(2, 2, 8, 8);
+    ctx.fillStyle = '#6366f1';
+    ctx.fillRect(5, -1, 2, 14);
+    ctx.fillRect(-1, 5, 14, 2);
+    ctx.fillRect(1, 1, 10, 1);
+    ctx.fillRect(1, 10, 10, 1);
+    ctx.fillStyle = '#f43f5e';
+    ctx.fillRect(4, 5, 1, 1);
+    ctx.fillRect(7, 5, 1, 1);
+  }
+  ctx.restore();
+}
+
+function drawBoss(b, t) {
+  ctx.save();
+  ctx.translate(Math.floor(b.x), Math.floor(b.y));
+  if (b.hit > 0) ctx.filter = 'brightness(2)';
+
+  // Capa real
+  ctx.fillStyle = '#b91c1c';
+  const cape = Math.sin(t * 0.2) * 3;
+  ctx.fillRect(18, 8, 18, 22 + cape * 0.3);
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(18, 8, 4, 22 + cape * 0.3);
+
+  // Cuerpo Rey Naranja
+  ctx.fillStyle = '#f97316';
+  ctx.fillRect(6, 10, 24, 20);
+  ctx.fillStyle = '#ffedd5';
+  ctx.fillRect(8, 18, 16, 10);
+  // Cabeza
+  ctx.fillStyle = '#f97316';
+  ctx.fillRect(2, 0, 24, 18);
+  // Orejas
+  ctx.fillRect(2, -6, 6, 6);
+  ctx.fillRect(20, -6, 6, 6);
+  ctx.fillStyle = '#fed7aa';
+  ctx.fillRect(4, -4, 3, 4);
+  ctx.fillRect(21, -4, 3, 4);
+  // Ojos enojados
+  ctx.fillStyle = '#fef08a';
+  ctx.fillRect(6, 6, 5, 4);
+  ctx.fillRect(16, 6, 5, 4);
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(7, 7, 2, 3);
+  ctx.fillRect(17, 7, 2, 3);
+  // Bigotes
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(-3, 12, 6, 1);
+  ctx.fillRect(-3, 14, 6, 1);
+
+  // Corona con gemas azules
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(7, -8, 14, 6);
+  ctx.fillRect(7, -12, 3, 4);
+  ctx.fillRect(12, -14, 4, 6);
+  ctx.fillRect(18, -12, 3, 4);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(13, -7, 3, 3);
+  ctx.fillRect(8, -6, 2, 2);
+  ctx.fillRect(18, -6, 2, 2);
+
+  // Tridente
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(-6, 10, 12, 2);
+  ctx.fillRect(-10, 6, 4, 10);
+  ctx.fillRect(-14, 6, 4, 2);
+  ctx.fillRect(-14, 10, 4, 2);
+  ctx.fillRect(-14, 14, 4, 2);
+
+  ctx.restore();
+}
+
+function drawPowerup(pu, t) {
+  ctx.save();
+  const bob = Math.sin(t * 0.12 + pu.phase) * 2;
+  ctx.translate(Math.floor(pu.x), Math.floor(pu.y + bob));
+
+  // Halo
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.beginPath();
+  ctx.arc(5, 5, 8 + Math.sin(t * 0.2) * 1.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (pu.type === 'shield') {
+    ctx.strokeStyle = '#67e8f9';
+    ctx.fillStyle = 'rgba(34, 211, 238, 0.45)';
+    ctx.fillRect(1, 1, 8, 8);
+    ctx.strokeRect(0, 0, 10, 10);
+  } else if (pu.type === 'magnet') {
+    ctx.fillStyle = '#f472b6';
+    ctx.fillRect(1, 1, 3, 8);
+    ctx.fillRect(6, 1, 3, 8);
+    ctx.fillRect(1, 6, 8, 3);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(1, 1, 3, 2);
+    ctx.fillRect(6, 1, 3, 2);
+  } else if (pu.type === 'turbo') {
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(4, 0, 5, 4);
+    ctx.fillRect(2, 4, 6, 2);
+    ctx.fillRect(1, 6, 4, 4);
+  } else if (pu.type === 'sardine') {
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(2, 3, 7, 4);
+    ctx.fillRect(0, 2, 2, 6);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(7, 4, 1, 1);
+  } else if (pu.type === 'trident') {
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(4, 1, 2, 9);
+    ctx.fillRect(1, 1, 2, 5);
+    ctx.fillRect(7, 1, 2, 5);
+    ctx.fillRect(1, 4, 8, 2);
+  }
+  ctx.restore();
+}
+
+// --- FONDOS PARALLAX ---
+function drawBackground() {
+  const palettes = [
+    ['#0c4a6e', '#0369a1', '#075985', '#155e75', '#d97706'], // Nivel 1: Arrecife
+    ['#1e1b4b', '#312e81', '#1e293b', '#3b0764', '#4c1d95'], // Nivel 2: Abismo
+    ['#1c1917', '#450a0a', '#292524', '#7f1d1d', '#78350f']  // Nivel 3: Trono del Rey
+  ];
+  const pal = palettes[level - 1] || palettes[0];
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, pal[1]);
+  grad.addColorStop(1, pal[0]);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Rayos de luz cáustica
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  for (let i = 0; i < 4; i++) {
+    const rx = ((i * 95 - time * 0.35) % (W + 80) + (W + 80)) % (W + 80) - 40;
+    ctx.beginPath();
+    ctx.moveTo(rx, 0); ctx.lineTo(rx + 28, 0); ctx.lineTo(rx + 68, H); ctx.lineTo(rx + 18, H);
+    ctx.closePath(); ctx.fill();
+  }
+
+  // Ruinas / castillos lejanos (parallax lento)
+  ctx.fillStyle = pal[2];
+  for (let i = 0; i < 6; i++) {
+    const bx = ((i * 70 - time * 0.25) % (W + 70) + (W + 70)) % (W + 70) - 35;
+    const bh = 38 + (i % 3) * 18;
+    ctx.fillRect(bx, H - 18 - bh, 26, bh);
+    ctx.fillRect(bx + 2, H - 22 - bh, 6, 4);
+    ctx.fillRect(bx + 18, H - 22 - bh, 6, 4);
+    if (level === 3) {
+      // Antorcha marina
+      ctx.fillStyle = '#fb923c';
+      ctx.fillRect(bx + 11, H - 26 - bh, 4, 4);
+      ctx.fillStyle = pal[2];
+    }
+  }
+
+  // Silueta de sirena en Nivel 2
+  if (level === 2) {
+    const sx = ((240 - time * 0.18) % (W + 100) + (W + 100)) % (W + 100) - 50;
+    ctx.fillStyle = 'rgba(192, 132, 252, 0.22)';
+    ctx.fillRect(sx, 72, 6, 6);
+    ctx.fillRect(sx - 2, 78, 10, 10);
+    ctx.fillRect(sx - 8, 86, 10, 4);
+  }
+
+  // Algas ondulantes
+  for (let i = 0; i < 14; i++) {
+    const ax = ((i * 28 - time * 0.7) % (W + 30) + (W + 30)) % (W + 30) - 15;
+    ctx.fillStyle = level === 1 ? '#10b981' : (level === 2 ? '#6d28d9' : '#9a3412');
+    for (let s = 0; s < 5; s++) {
+      ctx.fillRect(ax + Math.sin(time * 0.08 + i + s * 0.6) * 2, H - 16 - s * 5, 3, 5);
+    }
+  }
+
+  // Burbujas ambientales
+  ctx.fillStyle = 'rgba(224, 242, 254, 0.45)';
+  bgBubbles.forEach(b => {
+    b.y -= b.s;
+    if (b.y < -4) { b.y = H + 4; b.x = Math.random() * W; }
+    ctx.fillRect(Math.floor(b.x), Math.floor(b.y), b.r, b.r);
+  });
+
+  // Suelo marino
+  ctx.fillStyle = pal[4];
+  ctx.fillRect(0, H - 14, W, 14);
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(0, H - 14, W, 2);
+  // Estrellas de mar y conchas
+  for (let i = 0; i < 9; i++) {
+    const cx = ((i * 42 - time * 1.1) % (W + 40) + (W + 40)) % (W + 40) - 20;
+    ctx.fillStyle = i % 2 === 0 ? '#f472b6' : '#fef08a';
+    ctx.fillRect(cx, H - 9, 4, 2);
+    ctx.fillRect(cx + 1, H - 10, 2, 4);
+  }
+}
+
+// --- LÓGICA PRINCIPAL ---
+function update() {
+  time++;
+
+  // Música chiptune en juego
+  if (state === 'play' || state === 'bossIntro') {
+    musicTimer++;
+    if (musicTimer >= 16) {
+      musicTimer = 0;
+      const m = melodies[level - 1] || melodies[0];
+      beep(m[noteIdx % m.length], 0.07, 'triangle', 0.018);
+      noteIdx++;
+    }
+  }
+
+  if (state === 'levelup') {
+    stateTimer--;
+    if (stateTimer <= 0) state = 'play';
+    return;
+  }
+
+  if (state === 'bossIntro') {
+    stateTimer--;
+    if (stateTimer <= 0) {
+      boss = {
+        x: W + 20, y: 74, w: 32, h: 32,
+        hp: 16, maxHp: 16,
+        vy: 1.1, timer: 0, hit: 0, state: 'enter', dashX: 0
+      };
+      state = 'play';
+    }
+    return;
+  }
+
+  if (state === 'cutscene') {
+    stateTimer--;
+    player.x += (140 - player.x) * 0.04;
+    player.y += (82 - player.y) * 0.04;
+    if (stateTimer === 60) {
+      player.hasCrown = true;
+      sfx.powerup();
+      burst(player.x + 14, player.y - 6, '#facc15', 16, 2.2);
+    }
+    if (stateTimer <= 0) {
+      state = 'victory';
+      sfx.win();
+    }
+    return;
+  }
+
+  if (state !== 'play') return;
+
+  // Movimiento del jugador
+  let spd = player.turbo > 0 ? 2.85 : 2.0;
+  let dx = 0, dy = 0;
+  if (keys.ArrowUp || keys.KeyW) dy -= 1;
+  if (keys.ArrowDown || keys.KeyS) dy += 1;
+  if (keys.ArrowLeft || keys.KeyA) dx -= 1;
+  if (keys.ArrowRight || keys.KeyD) dx += 1;
+  if (dx && dy) { dx *= 0.707; dy *= 0.707; }
+
+  // Dash de Burbuja
+  player.dashMaxCd = player.turbo > 0 ? 45 : 90;
+  if (player.dashCd > 0) player.dashCd--;
+  if (keys.Space && player.dashCd === 0) {
+    player.dash = 14;
+    player.dashCd = player.dashMaxCd;
+    player.inv = Math.max(player.inv, 14);
+    sfx.dash();
+    burst(player.x, player.y + 5, '#67e8f9', 8, 1.5);
+  }
+  if (player.dash > 0) {
+    player.dash--;
+    spd = 4.6;
+    if (dx === 0 && dy === 0) dx = 1;
+  }
+
+  player.x = Math.max(10, Math.min(W - 36, player.x + dx * spd));
+  player.y = Math.max(22, Math.min(H - 28, player.y + dy * spd));
+
+  if (player.inv > 0) player.inv--;
+  if (player.magnet > 0) player.magnet--;
+  if (player.turbo > 0) {
+    player.turbo--;
+    if (time % 5 === 0) particles.push({ x: player.x - 4, y: player.y + 4, vx: -1, vy: (Math.random() - 0.5) * 0.5, life: 12, color: '#fde047', size: 2 });
+  }
+  if (player.trident > 0) {
+    player.trident--;
+    player.shootCd--;
+    if (player.shootCd <= 0) {
+      player.shootCd = 16;
+      bullets.push({ x: player.x + 22, y: player.y + 4, vx: 4.5 });
+      sfx.shoot();
+    }
+  }
+
+  // Avance de nivel y apariciones
+  if (!boss) {
+    levelDist += 1 + level * 0.15;
+    if (time % Math.max(32, 68 - level * 14) === 0) {
+      const pool = level === 1 ? ['crab', 'puffer'] : (level === 2 ? ['jelly', 'puffer', 'urchin'] : ['crab', 'jelly', 'urchin', 'puffer']);
+      const type = pool[Math.floor(Math.random() * pool.length)];
+      enemies.push({
+        type, x: W + 16, y: 24 + Math.random() * (H - 56),
+        vx: 1.1 + level * 0.35 + Math.random() * 0.4,
+        phase: Math.random() * 6
+      });
+    }
+    if (time % 55 === 0) {
+      pearls.push({ x: W + 10, y: 28 + Math.random() * (H - 58), vx: 1.3 });
+    }
+    if (time % 290 === 0) {
+      const types = ['shield', 'magnet', 'turbo', 'sardine', 'trident'];
+      powerups.push({
+        type: types[Math.floor(Math.random() * types.length)],
+        x: W + 14, y: 30 + Math.random() * (H - 64),
+        vx: 1.2, phase: Math.random() * 6
+      });
+    }
+
+    if (levelDist >= levelTargets[level]) {
+      if (level < 3) {
+        level++;
+        levelDist = 0;
+        enemies = [];
+        state = 'levelup';
+        stateTimer = 110;
+        sfx.powerup();
+      } else {
+        enemies = [];
+        state = 'bossIntro';
+        stateTimer = 100;
+        beep(180, 0.35, 'sawtooth', 0.08, -60);
+      }
+    }
+  } else {
+    // En la pelea contra el jefe siguen saliendo power-ups
+    if (time % 260 === 0) {
+      const types = ['shield', 'sardine', 'trident', 'turbo'];
+      powerups.push({ type: types[Math.floor(Math.random() * types.length)], x: W + 12, y: 34 + Math.random() * (H - 72), vx: 1.2, phase: 0 });
+    }
+    // IA del Rey Naranja
+    if (boss.hit > 0) boss.hit--;
+    if (boss.state === 'enter') {
+      boss.x -= 1.2;
+      if (boss.x <= W - 64) boss.state = 'fight';
+    } else {
+      boss.timer++;
+      boss.y += boss.vy;
+      if (boss.y < 26 || boss.y > H - 56) boss.vy *= -1;
+      if (boss.timer % 85 === 0) {
+        // Ondas de burbujas rojas
+        for (let i = -1; i <= 1; i++) {
+          bossShots.push({ x: boss.x - 4, y: boss.y + 14, vx: -2.4, vy: i * 0.75 });
+        }
+        beep(220, 0.1, 'square', 0.05, -80);
+      }
+      if (boss.timer % 190 === 0) {
+        boss.dashX = -2.2;
+      }
+      if (boss.dashX !== 0) {
+        boss.x += boss.dashX;
+        if (boss.x < 120) boss.dashX = 2.2;
+        if (boss.dashX > 0 && boss.x >= W - 64) { boss.x = W - 64; boss.dashX = 0; }
+      }
+    }
+  }
+
+  // Perlas
+  pearls = pearls.filter(pr => {
+    if (player.magnet > 0) {
+      const mdx = player.x + 8 - pr.x, mdy = player.y + 5 - pr.y;
+      const d = Math.hypot(mdx, mdy);
+      if (d < 85 && d > 1) { pr.x += (mdx / d) * 3.2; pr.y += (mdy / d) * 3.2; }
+    }
+    pr.x -= pr.vx;
+    if (hit(player, { x: pr.x - 4, y: pr.y - 4, w: 8, h: 8 })) {
+      score += 50;
+      sfx.pearl();
+      burst(pr.x, pr.y, '#fef08a', 5, 1);
+      return false;
+    }
+    return pr.x > -10;
+  });
+
+  // Power-ups
+  powerups = powerups.filter(pu => {
+    pu.x -= pu.vx;
+    if (hit(player, { x: pu.x, y: pu.y, w: 12, h: 12 })) {
+      sfx.powerup();
+      burst(pu.x + 5, pu.y + 5, '#ffffff', 10, 1.8);
+      if (pu.type === 'shield') { player.shield = true; spawnText(player.x, player.y - 6, 'ESCUDO!', '#67e8f9'); }
+      if (pu.type === 'magnet') { player.magnet = 480; spawnText(player.x, player.y - 6, 'IMAN 8s', '#f472b6'); }
+      if (pu.type === 'turbo') { player.turbo = 420; spawnText(player.x, player.y - 6, 'TURBO!', '#facc15'); }
+      if (pu.type === 'trident') { player.trident = 480; spawnText(player.x, player.y - 6, 'TRIDENTE!', '#38bdf8'); }
+      if (pu.type === 'sardine') {
+        if (player.hp < player.maxHp) { player.hp++; spawnText(player.x, player.y - 6, '+1 VIDA', '#4ade80'); }
+        else { score += 250; spawnText(player.x, player.y - 6, '+250 PTS', '#fde047'); }
+      }
+      return false;
+    }
+    return pu.x > -16;
+  });
+
+  // Balas del tridente
+  bullets = bullets.filter(b => {
+    b.x += b.vx;
+    let alive = true;
+    enemies = enemies.filter(e => {
+      if (hit({ x: b.x, y: b.y, w: 8, h: 4 }, { x: e.x, y: e.y, w: 12, h: 12 })) {
+        alive = false;
+        score += 100;
+        burst(e.x + 6, e.y + 6, '#38bdf8', 7, 1.5);
+        return false;
+      }
+      return true;
+    });
+    if (boss && alive && hit({ x: b.x, y: b.y, w: 8, h: 4 }, boss)) {
+      alive = false;
+      damageBoss();
+    }
+    return alive && b.x < W + 12;
+  });
+
+  // Enemigos
+  enemies = enemies.filter(e => {
+    e.x -= e.vx;
+    if (e.type === 'jelly') e.y += Math.sin(time * 0.08 + e.phase) * 0.7;
+    if (hit(player, { x: e.x + 1, y: e.y + 1, w: 10, h: 10 })) {
+      if (player.dash > 0) {
+        score += 100;
+        burst(e.x + 6, e.y + 6, '#67e8f9', 8, 1.6);
+        return false;
+      }
+      damagePlayer();
+      return false;
+    }
+    return e.x > -20;
+  });
+
+  // Disparos del jefe
+  bossShots = bossShots.filter(s => {
+    s.x += s.vx; s.y += s.vy;
+    if (hit(player, { x: s.x - 3, y: s.y - 3, w: 6, h: 6 })) {
+      damagePlayer();
+      return false;
+    }
+    return s.x > -10 && s.y > 0 && s.y < H;
+  });
+
+  // Colisión con el jefe
+  if (boss && hit(player, boss)) {
+    if (player.dash > 0) damageBoss();
+    else damagePlayer();
+  }
+
+  // Partículas y textos
+  particles = particles.filter(p => { p.x += p.vx; p.y += p.vy; p.life--; return p.life > 0; });
+  floatTexts = floatTexts.filter(ft => { ft.y -= 0.45; ft.life--; return ft.life > 0; });
+}
+
+function hit(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function damagePlayer() {
+  if (player.inv > 0) return;
+  if (player.shield) {
+    player.shield = false;
+    player.inv = 45;
+    sfx.shield();
+    burst(player.x + 10, player.y + 5, '#67e8f9', 12, 2);
+    spawnText(player.x, player.y - 6, 'BLOQUEADO', '#67e8f9');
+    return;
+  }
+  player.hp--;
+  player.inv = 65;
+  sfx.hurt();
+  burst(player.x + 10, player.y + 5, '#ef4444', 10, 1.8);
+  if (player.hp <= 0) state = 'gameover';
+}
+
+function damageBoss() {
+  if (!boss || boss.hit > 0) return;
+  boss.hp--;
+  boss.hit = 14;
+  score += 150;
+  sfx.hitBoss();
+  burst(boss.x + 10, boss.y + 14, '#facc15', 8, 2);
+  if (boss.hp <= 0) {
+    burst(boss.x + 16, boss.y + 16, '#f97316', 24, 2.8);
+    boss = null;
+    bossShots = [];
+    score += 1000;
+    state = 'cutscene';
+    stateTimer = 140;
+  }
+}
+
+// --- RENDER ---
+function drawHUD() {
+  ctx.fillStyle = 'rgba(7, 11, 26, 0.65)';
+  ctx.fillRect(0, 0, W, 18);
+
+  // Corazones
+  for (let i = 0; i < player.maxHp; i++) {
+    ctx.fillStyle = i < player.hp ? '#ef4444' : '#334155';
+    ctx.fillRect(6 + i * 10, 5, 7, 6);
+    if (i < player.hp) { ctx.fillStyle = '#fca5a5'; ctx.fillRect(7 + i * 10, 6, 2, 2); }
+  }
+
+  // Barra Dash
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(52, 6, 36, 5);
+  const ready = 1 - player.dashCd / player.dashMaxCd;
+  ctx.fillStyle = ready >= 1 ? '#22d3ee' : '#0284c7';
+  ctx.fillRect(52, 6, Math.floor(36 * ready), 5);
+
+  // Nivel y Puntuación
+  ctx.fillStyle = '#fde047';
+  ctx.font = '7px "Press Start 2P", monospace';
+  ctx.fillText(`NV ${level}`, 98, 12);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(`${score}`, 144, 12);
+
+  // Indicadores de Power-Ups activos
+  let px = 205;
+  if (player.magnet > 0) {
+    ctx.fillStyle = '#f472b6'; ctx.fillRect(px, 5, 22, 4);
+    ctx.fillStyle = '#fff'; ctx.fillRect(px, 5, Math.floor(22 * player.magnet / 480), 4);
+    px += 26;
+  }
+  if (player.turbo > 0) {
+    ctx.fillStyle = '#facc15'; ctx.fillRect(px, 5, 22, 4);
+    ctx.fillStyle = '#fff'; ctx.fillRect(px, 5, Math.floor(22 * player.turbo / 420), 4);
+    px += 26;
+  }
+  if (player.trident > 0) {
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(px, 5, 22, 4);
+    ctx.fillStyle = '#fff'; ctx.fillRect(px, 5, Math.floor(22 * player.trident / 480), 4);
+  }
+
+  // Barra de vida del Jefe
+  if (boss) {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(90, 22, 140, 8);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(92, 24, Math.floor(136 * (boss.hp / boss.maxHp)), 4);
+    ctx.fillStyle = '#fde047';
+    ctx.font = '6px "Press Start 2P", monospace';
+    ctx.fillText('REY NARANJA', 124, 38);
+  }
+}
+
+function drawVictoryPanorama() {
+  // Cielo con arcoíris
+  const sky = ctx.createLinearGradient(0, 0, 0, 100);
+  sky.addColorStop(0, '#38bdf8'); sky.addColorStop(1, '#bae6fd');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 105);
+
+  const colors = ['#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#a855f7'];
+  colors.forEach((c, i) => {
+    ctx.strokeStyle = c; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(160, 108, 88 - i * 4, Math.PI, 0); ctx.stroke();
+  });
+
+  // Tierra con castillo
+  ctx.fillStyle = '#22c55e'; ctx.fillRect(0, 92, W, 16);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(218, 56, 48, 38);
+  ctx.fillRect(214, 42, 14, 52);
+  ctx.fillRect(256, 42, 14, 52);
+  ctx.fillStyle = '#ec4899';
+  ctx.fillRect(212, 36, 18, 6);
+  ctx.fillRect(254, 36, 18, 6);
+
+  // Gatitos en tierra vitoreando
+  for (let i = 0; i < 4; i++) {
+    const hop = Math.abs(Math.sin(time * 0.14 + i)) * 5;
+    ctx.fillStyle = i % 2 === 0 ? '#f8fafc' : '#fde047';
+    ctx.fillRect(36 + i * 26, 86 - hop, 8, 8);
+    ctx.fillRect(36 + i * 26, 83 - hop, 2, 3);
+    ctx.fillRect(42 + i * 26, 83 - hop, 2, 3);
+  }
+
+  // Océano
+  ctx.fillStyle = '#0284c7'; ctx.fillRect(0, 106, W, 74);
+  ctx.fillStyle = '#7dd3fc'; ctx.fillRect(0, 106, W, 3);
+
+  // Gatito Sirena gobernando ambos reinos
+  player.hasCrown = true;
+  drawMermaidCat(144, 100 + Math.sin(time * 0.1) * 3, player, time);
+
+  ctx.fillStyle = '#fde047';
+  ctx.font = '10px "Press Start 2P", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('¡VICTORIA REAL!', W / 2, 26);
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '7px "Press Start 2P", monospace';
+  ctx.fillText('GOBERNANTE DEL MAR Y LA TIERRA', W / 2, 40);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(`PTS: ${score}   ENTER PARA REJUGAR`, W / 2, 166);
+  ctx.textAlign = 'left';
+}
+
+function draw() {
+  if (state === 'victory') {
+    drawVictoryPanorama();
+    return;
+  }
+
+  drawBackground();
+
+  if (state === 'title') {
+    drawMermaidCat(148, 82 + Math.sin(time * 0.1) * 4, { inv: 0, turbo: 0, shield: true, magnet: 0, hasCrown: false }, time);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fde047';
+    ctx.font = '13px "Press Start 2P", monospace';
+    ctx.fillText('GATITO SIRENA', W / 2, 44);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = '8px "Press Start 2P", monospace';
+    ctx.fillText('REINO 8-BIT', W / 2, 58);
+
+    ctx.fillStyle = '#fff';
+    ctx.font = '6px "Press Start 2P", monospace';
+    ctx.fillText('🫧ESCUDO  🧲IMAN  ⚡TURBO  🐟VIDA  🔱TRIDENTE', W / 2, 128);
+    if (Math.floor(time / 20) % 2 === 0) {
+      ctx.fillStyle = '#f472b6';
+      ctx.font = '8px "Press Start 2P", monospace';
+      ctx.fillText('PRESIONA ENTER O TOCA', W / 2, 152);
+    }
+    ctx.textAlign = 'left';
+    return;
+  }
+
+  pearls.forEach(pr => {
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(Math.floor(pr.x - 3), Math.floor(pr.y - 3), 6, 6);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(Math.floor(pr.x - 2), Math.floor(pr.y - 2), 2, 2);
+  });
+
+  powerups.forEach(pu => drawPowerup(pu, time));
+  enemies.forEach(e => drawEnemy(e, time));
+  bullets.forEach(b => {
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(Math.floor(b.x), Math.floor(b.y), 8, 3);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(Math.floor(b.x + 4), Math.floor(b.y + 1), 3, 1);
+  });
+  bossShots.forEach(s => {
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(Math.floor(s.x - 3), Math.floor(s.y - 3), 6, 6);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(Math.floor(s.x - 1), Math.floor(s.y - 1), 2, 2);
+  });
+
+  if (boss) drawBoss(boss, time);
+  drawMermaidCat(player.x, player.y, player, time);
+
+  particles.forEach(p => {
+    ctx.fillStyle = p.color;
+    ctx.fillRect(Math.floor(p.x), Math.floor(p.y), p.size, p.size);
+  });
+  floatTexts.forEach(ft => {
+    ctx.fillStyle = ft.color;
+    ctx.font = '6px "Press Start 2P", monospace';
+    ctx.fillText(ft.txt, Math.floor(ft.x), Math.floor(ft.y));
+  });
+
+  drawHUD();
+
+  if (state === 'levelup') {
+    ctx.fillStyle = 'rgba(7,11,26,0.65)';
+    ctx.fillRect(0, 62, W, 52);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fde047';
+    ctx.font = '12px "Press Start 2P", monospace';
+    ctx.fillText(`NIVEL ${level}`, W / 2, 92);
+    ctx.textAlign = 'left';
+  }
+  if (state === 'bossIntro') {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ef4444';
+    ctx.font = '10px "Press Start 2P", monospace';
+    if (Math.floor(time / 8) % 2 === 0) ctx.fillText('¡ALERTA: REY NARANJA!', W / 2, 92);
+    ctx.textAlign = 'left';
+  }
+  if (state === 'gameover') {
+    ctx.fillStyle = 'rgba(7,11,26,0.75)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ef4444';
+    ctx.font = '14px "Press Start 2P", monospace';
+    ctx.fillText('GAME OVER', W / 2, 82);
+    ctx.fillStyle = '#fde047';
+    ctx.font = '8px "Press Start 2P", monospace';
+    ctx.fillText(`PUNTOS: ${score}`, W / 2, 106);
+    ctx.fillStyle = '#fff';
+    ctx.fillText('ENTER O TOCA PARA REINTENTAR', W / 2, 130);
+    ctx.textAlign = 'left';
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
