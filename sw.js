@@ -1,6 +1,5 @@
 const CACHE_NAME = 'arcade-leandro-v2';
 
-// Lista de archivos que se van a guardar en el celular para jugar sin internet
 const ASSETS = [
   './',
   './index.html',
@@ -23,23 +22,21 @@ const ASSETS = [
   './MICHI CRUSH SAGA.html',
   './CATS GP.html',
   './volver_al_michi_futuro.html',
-  './gatitos_en_apuros_1_1_con_salto_gigante.html'
+  './gatitos_en_apuros_1_1_con_salto_gigante.html',
+  './La Batalla del Sabor - Cañoncitos de Membrillo.html'
 ];
 
-// 1. Al instalar la app, descarga y guarda todo en caché
+// 1. Guarda los juegos en la memoria del celular
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      // Usa Promise.allSettled para que si un juego falla, igual se guarden los demás
-      return Promise.allSettled(
-        ASSETS.map((url) => cache.add(url).catch(() => {}))
-      );
+      return cache.addAll(ASSETS);
     })
   );
   self.skipWaiting();
 });
 
-// 2. Limpia versiones viejas del caché cuando actualices la app
+// 2. Borra la versión vieja (v1) cuando ya se guardó la nueva (v2)
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
@@ -51,19 +48,11 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// 3. Cuando abrís un juego, busca primero en la memoria (offline) y si no está, en internet
+// 3. Cuando se abre un juego, lo carga desde la memoria (anda sin internet)
 self.addEventListener('fetch', (event) => {
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(event.request).then((networkResponse) => {
-        return caches.open(CACHE_NAME).then((cache) => {
-          cache.put(event.request, networkResponse.clone());
-          return networkResponse;
-        });
-      });
+    caches.match(event.request).then((response) => {
+      return response || fetch(event.request);
     })
   );
 });
