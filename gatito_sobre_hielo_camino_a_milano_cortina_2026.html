@@ -1,0 +1,1776 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gatito sobre Hielo: Camino a Milano Cortina 2026</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Nunito', sans-serif;
+      background: #0b132b;
+      color: #fff;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    #gameContainer {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 25%, #1c2541 0%, #0b132b 100%);
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Glassmorphism panels */
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Fancy game buttons */
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 50%, #b45309 100%);
+      border: 2px solid #fde68a;
+      box-shadow: 0 6px 0 #78350f, 0 12px 24px rgba(245, 158, 11, 0.35);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+    }
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+    .btn-primary:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #78350f, 0 6px 12px rgba(245, 158, 11, 0.25);
+    }
+
+    .move-btn {
+      position: relative;
+      border-radius: 18px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.4), inset 0 2px 4px rgba(255, 255, 255, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.1s ease;
+    }
+    .move-btn:active, .move-btn.pressed {
+      transform: translateY(4px) scale(0.96);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+      filter: brightness(1.25);
+    }
+
+    .btn-spin {
+      background: linear-gradient(180deg, #a855f7 0%, #7e22ce 100%);
+    }
+    .btn-jump {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+    }
+    .btn-flip {
+      background: linear-gradient(180deg, #f59e0b 0%, #c2410c 100%);
+    }
+    .btn-pose {
+      background: linear-gradient(180deg, #ec4899 0%, #be185d 100%);
+    }
+
+    /* Animated subtle float */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 3s ease-in-out infinite;
+    }
+
+    @keyframes pulseGold {
+      0%, 100% { box-shadow: 0 0 18px rgba(251, 191, 36, 0.45); }
+      50% { box-shadow: 0 0 32px rgba(251, 191, 36, 0.9); }
+    }
+    .pulse-gold {
+      animation: pulseGold 2s ease-in-out infinite;
+    }
+
+    /* Custom range slider for volume */
+    input[type="range"].vol-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.25);
+      outline: none;
+    }
+    input[type="range"].vol-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fbbf24;
+      cursor: pointer;
+      border: 2px solid #fff;
+    }
+  </style>
+</head>
+<body>
+  <div id="gameContainer">
+    <!-- Main Interactive Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top Right Audio Controls (Always accessible) -->
+    <div id="audioBar" class="fixed top-2 right-2 z-50 flex items-center gap-2 glass-panel rounded-full px-3 py-1.5">
+      <button id="muteBtn" title="Música y Sonido" class="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-amber-300 hover:text-amber-200 transition cursor-pointer">
+        <span id="muteIcon">🎵</span>
+        <span id="muteText" class="hidden sm:inline">Música ON</span>
+      </button>
+      <input id="volumeSlider" type="range" min="0" max="1" step="0.05" value="0.65" class="vol-slider w-16 sm:w-20" />
+    </div>
+
+    <!-- PLAYING HUD -->
+    <div id="hudOverlay" class="hidden fixed inset-x-0 top-0 z-30 pointer-events-none p-2 sm:p-3 pr-32 sm:pr-48 flex flex-col gap-1.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <!-- Stage & Round badge -->
+        <div class="glass-panel rounded-2xl px-3 py-1.5 flex items-center gap-2.5">
+          <div id="hudPhaseBadge" class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-purple-600 flex items-center justify-center text-lg shadow">
+            ⛸️
+          </div>
+          <div class="leading-tight">
+            <div id="hudStageName" class="font-display text-xs sm:text-sm text-amber-300 tracking-wide">Fase 1: Clasificatorio Nacional</div>
+            <div id="hudRoundText" class="text-[11px] sm:text-xs text-slate-200 font-bold">Ronda 1 / 5</div>
+          </div>
+        </div>
+
+        <!-- Score, Target & Combo -->
+        <div class="flex items-center gap-2">
+          <div class="glass-panel rounded-2xl px-3 py-1 text-center">
+            <div class="text-[10px] uppercase tracking-wider text-sky-300 font-bold">Puntos / Meta</div>
+            <div class="font-display text-sm sm:text-base">
+              <span id="hudScore" class="text-white">0</span>
+              <span class="text-slate-400 text-xs">/</span>
+              <span id="hudTarget" class="text-amber-300 text-xs sm:text-sm">1200</span>
+            </div>
+          </div>
+
+          <div id="hudComboBox" class="glass-panel rounded-2xl px-3 py-1 text-center hidden sm:block">
+            <div class="text-[10px] uppercase tracking-wider text-purple-300 font-bold">Combo</div>
+            <div id="hudCombo" class="font-display text-base text-amber-300">x1</div>
+          </div>
+
+          <!-- Lives / Stability -->
+          <div class="glass-panel rounded-2xl px-2.5 py-1.5 flex items-center gap-0.5 text-sm sm:text-base" id="hudLives">
+            <span>❤️</span><span>❤️</span><span>❤️</span><span>❤️</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress bar & Applause Meter -->
+      <div class="flex items-center gap-2 max-w-2xl">
+        <div class="flex-1 bg-slate-900/70 rounded-full h-2.5 border border-white/15 overflow-hidden">
+          <div id="hudProgressBar" class="h-full bg-gradient-to-r from-sky-400 via-purple-400 to-amber-300 transition-all duration-150" style="width: 0%"></div>
+        </div>
+        <div class="hidden sm:flex items-center gap-1 glass-panel rounded-full px-2 py-0.5 text-[10px] font-bold text-amber-200">
+          <span>👏</span>
+          <div class="w-16 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="hudApplauseBar" class="h-full bg-amber-400 transition-all duration-200" style="width: 10%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM TOUCH CONTROLS (Visible during play) -->
+    <div id="controlsOverlay" class="hidden fixed inset-x-0 bottom-0 z-30 p-2 sm:p-3 flex flex-col items-center pointer-events-none">
+      <div class="grid grid-cols-4 gap-2 sm:gap-3 w-full max-w-xl pointer-events-auto">
+        <button data-move="spin" class="move-btn btn-spin py-2.5 sm:py-3 px-1 flex flex-col items-center justify-center text-white cursor-pointer">
+          <span class="text-xl sm:text-2xl leading-none">🌀</span>
+          <span class="font-display text-xs sm:text-sm mt-0.5">GIRO</span>
+          <span class="text-[10px] opacity-80 hidden sm:inline">[← / A]</span>
+        </button>
+
+        <button data-move="jump" class="move-btn btn-jump py-2.5 sm:py-3 px-1 flex flex-col items-center justify-center text-white cursor-pointer">
+          <span class="text-xl sm:text-2xl leading-none">⬆️</span>
+          <span class="font-display text-xs sm:text-sm mt-0.5">SALTO</span>
+          <span class="text-[10px] opacity-80 hidden sm:inline">[↑ / W]</span>
+        </button>
+
+        <button data-move="flip" class="move-btn btn-flip py-2.5 sm:py-3 px-1 flex flex-col items-center justify-center text-white cursor-pointer">
+          <span class="text-xl sm:text-2xl leading-none">🔄</span>
+          <span class="font-display text-xs sm:text-sm mt-0.5">MORTAL</span>
+          <span class="text-[10px] opacity-80 hidden sm:inline">[↓ / S]</span>
+        </button>
+
+        <button data-move="pose" class="move-btn btn-pose py-2.5 sm:py-3 px-1 flex flex-col items-center justify-center text-white cursor-pointer">
+          <span class="text-xl sm:text-2xl leading-none">✨</span>
+          <span class="font-display text-xs sm:text-sm mt-0.5">POSE</span>
+          <span class="text-[10px] opacity-80 hidden sm:inline">[→ / D]</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- START SCREEN -->
+    <div id="startScreen" class="fixed inset-0 z-40 flex flex-col items-center justify-between p-4 sm:p-6 pointer-events-auto">
+      <!-- Title Banner -->
+      <div class="text-center mt-4 sm:mt-6 animate-float">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-900/70 border border-amber-300/50 text-amber-300 text-xs sm:text-sm font-bold mb-2 shadow-lg">
+          <span>❄️</span>
+          <span>Camino a Milano Cortina 2026</span>
+          <span>🏅</span>
+        </div>
+        <h1 class="font-display text-4xl sm:text-6xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-white via-sky-100 to-amber-300 drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)]">
+          Gatito sobre Hielo
+        </h1>
+        <p class="text-sky-200 text-sm sm:text-base font-semibold mt-1 drop-shadow">
+          4 Fases • 20 Rondas de Patinaje Artístico • Vals en Vivo
+        </p>
+      </div>
+
+      <!-- Bottom Card with Phase Selector & Play -->
+      <div class="glass-panel rounded-3xl p-4 sm:p-5 w-full max-w-xl mb-2">
+        <div class="text-center text-xs uppercase tracking-widest text-amber-300 font-bold mb-2.5">
+          Elegí tu punto de partida
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4" id="phaseSelectGrid">
+          <button data-phase="0" class="phase-sel-btn rounded-xl p-2 border-2 border-amber-400 bg-amber-500/25 text-center transition cursor-pointer">
+            <div class="text-lg">⛸️</div>
+            <div class="font-display text-xs leading-tight text-white">Fase 1</div>
+            <div class="text-[10px] text-amber-200 leading-tight">Clasif. Nacional</div>
+          </button>
+          <button data-phase="1" class="phase-sel-btn rounded-xl p-2 border border-white/20 bg-white/5 hover:bg-white/15 text-center transition cursor-pointer">
+            <div class="text-lg">🏆</div>
+            <div class="font-display text-xs leading-tight text-white">Fase 2</div>
+            <div class="text-[10px] text-sky-200 leading-tight">Nacional</div>
+          </button>
+          <button data-phase="2" class="phase-sel-btn rounded-xl p-2 border border-white/20 bg-white/5 hover:bg-white/15 text-center transition cursor-pointer">
+            <div class="text-lg">🌍</div>
+            <div class="font-display text-xs leading-tight text-white">Fase 3</div>
+            <div class="text-[10px] text-purple-200 leading-tight">Clasif. Olímpico</div>
+          </button>
+          <button data-phase="3" class="phase-sel-btn rounded-xl p-2 border border-white/20 bg-white/5 hover:bg-white/15 text-center transition cursor-pointer">
+            <div class="text-lg">🥇</div>
+            <div class="font-display text-xs leading-tight text-white">Fase 4</div>
+            <div class="text-[10px] text-amber-300 leading-tight">JJ.OO. 2026</div>
+          </button>
+        </div>
+
+        <button id="playBtn" class="btn-primary w-full py-3.5 rounded-2xl font-display text-xl sm:text-2xl text-white tracking-wide cursor-pointer">
+          ¡JUGAR!
+        </button>
+
+        <div class="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] sm:text-xs text-slate-300">
+          <span><b>←/A</b> Giro</span>
+          <span><b>↑/W</b> Salto</span>
+          <span><b>↓/S</b> Mortal</span>
+          <span><b>→/D</b> Pose</span>
+          <span class="text-amber-300">¡O usá los botones táctiles!</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- KISS & CRY SCREEN -->
+    <div id="kissCryScreen" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-slate-950/65 backdrop-blur-sm">
+      <div class="glass-panel rounded-3xl w-full max-w-lg overflow-hidden border-2 border-amber-300/40 shadow-2xl">
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-purple-900 via-slate-900 to-sky-900 px-4 py-3 text-center border-b border-white/15">
+          <div id="kcBadge" class="text-[11px] uppercase tracking-widest text-amber-300 font-bold">Kiss &amp; Cry • Puntaje del Jurado</div>
+          <h2 id="kcTitle" class="font-display text-2xl sm:text-3xl text-white mt-0.5">¡Excelente Rutina!</h2>
+        </div>
+
+        <!-- Coach & Cat Scene Canvas -->
+        <div class="relative w-full h-44 sm:h-52 bg-slate-900">
+          <canvas id="kcCanvas" class="w-full h-full block"></canvas>
+          <div id="kcScoreBubble" class="absolute top-3 right-3 pulse-gold rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 px-3 py-1.5 text-center border-2 border-white">
+            <div class="text-[10px] font-bold uppercase text-amber-950 leading-none">Nota</div>
+            <div id="kcJudgeAvg" class="font-display text-2xl text-white leading-none mt-0.5">9.4</div>
+          </div>
+        </div>
+
+        <!-- Content -->
+        <div class="p-4 sm:p-5 flex flex-col gap-3">
+          <!-- Dialogue box -->
+          <div class="bg-white/10 rounded-2xl p-3 border border-white/15">
+            <div class="text-[11px] font-bold text-emerald-300 uppercase tracking-wide mb-0.5">Entrenador Michi:</div>
+            <p id="kcDialogue" class="text-sm sm:text-base text-white font-semibold italic">
+              "¡Fue un triunfo! Seguro ganarás la medalla de oro"
+            </p>
+          </div>
+
+          <!-- Stats row -->
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-slate-900/70 rounded-xl p-2 border border-white/10">
+              <div class="text-[10px] text-slate-400 uppercase font-bold">Puntaje</div>
+              <div id="kcScoreVal" class="font-display text-lg text-amber-300">0</div>
+            </div>
+            <div class="bg-slate-900/70 rounded-xl p-2 border border-white/10">
+              <div class="text-[10px] text-slate-400 uppercase font-bold">Meta</div>
+              <div id="kcTargetVal" class="font-display text-lg text-sky-300">0</div>
+            </div>
+            <div class="bg-slate-900/70 rounded-xl p-2 border border-white/10">
+              <div class="text-[10px] text-slate-400 uppercase font-bold">Combo Máx</div>
+              <div id="kcComboVal" class="font-display text-lg text-purple-300">0</div>
+            </div>
+          </div>
+
+          <!-- Individual judges -->
+          <div class="flex items-center justify-center gap-1.5 flex-wrap" id="kcJudgesRow"></div>
+
+          <!-- Actions -->
+          <div class="flex gap-2 mt-1">
+            <button id="kcMenuBtn" class="px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/20 font-display text-sm text-slate-200 cursor-pointer">
+              Menú
+            </button>
+            <button id="kcActionBtn" class="btn-primary flex-1 py-3 rounded-2xl font-display text-lg text-white cursor-pointer">
+              Siguiente Ronda →
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OLYMPIC GOLD MEDAL PODIUM SCREEN -->
+    <div id="victoryScreen" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+      <div class="glass-panel rounded-3xl w-full max-w-lg p-5 sm:p-6 text-center border-2 border-amber-400 pulse-gold relative overflow-hidden">
+        <div class="text-5xl sm:text-6xl mb-2 animate-float">🥇</div>
+        <div class="text-xs uppercase tracking-widest text-amber-300 font-bold">Juegos Olímpicos • Milano Cortina 2026</div>
+        <h2 class="font-display text-3xl sm:text-4xl text-white mt-1">¡Campeón Olímpico!</h2>
+        <p class="text-sky-200 text-sm sm:text-base mt-2">
+          ¡Nuestro gatito conquistó la <b>Medalla de Oro</b> con una rutina histórica sobre el hielo!
+        </p>
+
+        <div class="my-4 bg-slate-900/70 rounded-2xl p-3 border border-amber-400/30 grid grid-cols-2 gap-3">
+          <div>
+            <div class="text-[10px] uppercase text-slate-400 font-bold">Puntaje Total Final</div>
+            <div id="vicTotalScore" class="font-display text-2xl text-amber-300">0</div>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase text-slate-400 font-bold">Rondas Completadas</div>
+            <div class="font-display text-2xl text-emerald-300">20 / 20</div>
+          </div>
+        </div>
+
+        <p class="text-xs sm:text-sm italic text-emerald-300 mb-4">
+          "¡Fue un triunfo! La medalla de oro brilla en tu pecho, campeón." — Entrenador Michi
+        </p>
+
+        <button id="vicReplayBtn" class="btn-primary w-full py-3.5 rounded-2xl font-display text-xl text-white cursor-pointer">
+          Volver a Jugar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. CONFIGURACIÓN DE FASES Y RONDAS (4 Fases × 5 Rondas = 20 Rondas)
+     *************************************************************************/
+    const STAGES = [
+      {
+        id: 0,
+        name: "Fase 1: Clasificatorio Nacional",
+        shortName: "Clasif. Nacional",
+        badge: "⛸️",
+        bgTop: "#1f2a44",
+        bgBottom: "#141d30",
+        iceTop: "#e6f4ff",
+        iceBottom: "#b8dcf2",
+        crowdColors: ["#64748b", "#94a3b8", "#f59e0b", "#38bdf8"],
+        spotColor: "rgba(255, 240, 195, 0.18)",
+        bannerText: "CLASIFICATORIO NACIONAL",
+        bpm: 118, // gentle waltz
+        keyRoot: 261.63, // C4
+        baseTarget: 900,
+        cueSpeedBase: 0.34,
+        spawnIntervalBase: 1.55,
+        routineLength: 14 // number of cues per round
+      },
+      {
+        id: 1,
+        name: "Fase 2: Campeonato Nacional",
+        shortName: "Campeonato Nacional",
+        badge: "🏆",
+        bgTop: "#2b1e4a",
+        bgBottom: "#15122b",
+        iceTop: "#eef6ff",
+        iceBottom: "#a8d2f0",
+        crowdColors: ["#a855f7", "#38bdf8", "#f43f5e", "#fbbf24"],
+        spotColor: "rgba(216, 180, 254, 0.22)",
+        bannerText: "CAMPEONATO NACIONAL",
+        bpm: 132,
+        keyRoot: 293.66, // D4
+        baseTarget: 1500,
+        cueSpeedBase: 0.40,
+        spawnIntervalBase: 1.32,
+        routineLength: 17
+      },
+      {
+        id: 2,
+        name: "Fase 3: Clasificatorio Olímpico",
+        shortName: "Clasif. Olímpico",
+        badge: "🌍",
+        bgTop: "#0f2c4c",
+        bgBottom: "#09182c",
+        iceTop: "#f0f9ff",
+        iceBottom: "#93c5fd",
+        crowdColors: ["#0ea5e9", "#10b981", "#f59e0b", "#e11d48"],
+        spotColor: "rgba(125, 211, 252, 0.24)",
+        bannerText: "CLASIFICATORIO OLÍMPICO",
+        bpm: 144,
+        keyRoot: 329.63, // E4
+        baseTarget: 2200,
+        cueSpeedBase: 0.46,
+        spawnIntervalBase: 1.15,
+        routineLength: 20
+      },
+      {
+        id: 3,
+        name: "Fase 4: Juegos Olímpicos 2026",
+        shortName: "Milano Cortina 2026",
+        badge: "🥇",
+        bgTop: "#1a1438",
+        bgBottom: "#070b1a",
+        iceTop: "#f8fafc",
+        iceBottom: "#bae6fd",
+        crowdColors: ["#fbbf24", "#38bdf8", "#a855f7", "#ef4444", "#22c55e"],
+        spotColor: "rgba(253, 224, 71, 0.25)",
+        bannerText: "MILANO CORTINA 2026",
+        bpm: 156,
+        keyRoot: 349.23, // F4
+        baseTarget: 2900,
+        cueSpeedBase: 0.52,
+        spawnIntervalBase: 1.0,
+        routineLength: 24
+      }
+    ];
+
+    const MOVES = {
+      spin: { id: "spin", label: "GIRO", icon: "🌀", color: "#a855f7", keyHint: "←" },
+      jump: { id: "jump", label: "SALTO", icon: "⬆️", color: "#38bdf8", keyHint: "↑" },
+      flip: { id: "flip", label: "MORTAL", icon: "🔄", color: "#f59e0b", keyHint: "↓" },
+      pose: { id: "pose", label: "POSE", icon: "✨", color: "#ec4899", keyHint: "→" }
+    };
+    const MOVE_KEYS = ["spin", "jump", "flip", "pose"];
+
+    /*************************************************************************
+     * 2. MOTOR DE MÚSICA DE PATINAJE (Web Audio API - Vals 3/4 Procedural)
+     *************************************************************************/
+    class SkatingAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.isMuted = false;
+        this.volume = 0.65;
+        this.isPlayingMusic = false;
+        this.beatTimer = null;
+        this.beatCount = 0;
+        this.currentStageIndex = 0;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.isMuted ? 0 : this.volume;
+          this.masterGain.connect(this.ctx.destination);
+        }
+        if (this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+      }
+
+      setVolume(val) {
+        this.volume = parseFloat(val);
+        if (this.masterGain && !this.isMuted) {
+          this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.04);
+        }
+      }
+
+      toggleMute() {
+        this.isMuted = !this.isMuted;
+        if (this.masterGain) {
+          this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : this.volume, this.ctx.currentTime, 0.04);
+        }
+        return this.isMuted;
+      }
+
+      startMusic(stageIndex = 0) {
+        this.init();
+        this.currentStageIndex = stageIndex;
+        if (this.isPlayingMusic) {
+          this.stopMusic();
+        }
+        this.isPlayingMusic = true;
+        this.beatCount = 0;
+
+        const stage = STAGES[stageIndex] || STAGES[0];
+        const beatMs = (60 / stage.bpm) * 1000;
+
+        const tick = () => {
+          if (!this.isPlayingMusic || !this.ctx) return;
+          this.playWaltzBeat(this.beatCount, stage);
+          this.beatCount++;
+          this.beatTimer = setTimeout(tick, beatMs);
+        };
+        tick();
+      }
+
+      stopMusic() {
+        this.isPlayingMusic = false;
+        if (this.beatTimer) {
+          clearTimeout(this.beatTimer);
+          this.beatTimer = null;
+        }
+      }
+
+      // Play a graceful 3/4 figure skating waltz measure
+      playWaltzBeat(beat, stage) {
+        const now = this.ctx.currentTime;
+        const bar = Math.floor(beat / 3) % 8;
+        const beatInBar = beat % 3;
+
+        // Chord progression: I - vi - IV - V - I - iii - IV - V (in semitones)
+        const progressions = [
+          [0, 4, 7],    // I
+          [9, 12, 16],  // vi
+          [5, 9, 12],   // IV
+          [7, 11, 14],  // V
+          [0, 4, 7],    // I
+          [4, 7, 11],   // iii
+          [5, 9, 12],   // IV
+          [7, 11, 14]   // V
+        ];
+        const chord = progressions[bar];
+        const root = stage.keyRoot;
+        const semi = (s) => root * Math.pow(2, s / 12);
+
+        if (beatInBar === 0) {
+          // Warm bass note on beat 1
+          this.playTone(semi(chord[0] - 12), "triangle", 0.65, 0.16, now);
+          // Lush string pad softly on beat 1
+          chord.forEach((n) => {
+            this.playTone(semi(n), "sine", 1.15, 0.045, now);
+          });
+        } else {
+          // Classic waltz "oom-pah-pah" light chord on beats 2 & 3
+          chord.forEach((n, idx) => {
+            this.playTone(semi(n + 12 * (idx === 2 ? 0 : 0)), "triangle", 0.24, 0.055, now);
+          });
+        }
+
+        // Sparkling melody line (harp / celesta feel)
+        const melodyPatterns = [
+          [12, 16, 19, 17, 16, 14, 12, 16, 19, 21, 19, 16],
+          [12, 19, 24, 21, 19, 17, 16, 19, 24, 23, 21, 19],
+          [12, 16, 19, 24, 23, 21, 19, 17, 16, 14, 12, 19],
+          [16, 19, 24, 26, 24, 21, 19, 23, 24, 28, 26, 24]
+        ];
+        const pattern = melodyPatterns[stage.id % melodyPatterns.length];
+        const noteSemi = pattern[beat % pattern.length];
+        const freq = semi(noteSemi);
+
+        this.playTone(freq, "sine", 0.42, 0.095, now);
+        if (stage.id >= 2 && beatInBar === 0) {
+          // Glockenspiel shimmer for Olympic stages
+          this.playTone(freq * 2, "sine", 0.35, 0.035, now);
+        }
+      }
+
+      playTone(freq, type, duration, gainVal, startTime) {
+        if (!this.ctx || this.isMuted) return;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, startTime);
+
+        g.gain.setValueAtTime(0.0001, startTime);
+        g.gain.exponentialRampToValueAtTime(gainVal, startTime + 0.025);
+        g.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+        osc.connect(g);
+        g.connect(this.masterGain);
+        osc.start(startTime);
+        osc.stop(startTime + duration + 0.05);
+      }
+
+      // SFX: Crisp skate blade whoosh
+      playWhoosh() {
+        if (!this.ctx || this.isMuted) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = this.ctx.sampleRate * 0.22;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(1400, now);
+        filter.frequency.exponentialRampToValueAtTime(3200, now + 0.18);
+        filter.Q.value = 1.6;
+
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.11, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+        noise.connect(filter);
+        filter.connect(g);
+        g.connect(this.masterGain);
+        noise.start(now);
+      }
+
+      // SFX: Judgment chime
+      playHit(quality) {
+        this.init();
+        if (!this.ctx || this.isMuted) return;
+        const now = this.ctx.currentTime;
+        if (quality === "perfect") {
+          this.playTone(587.33, "triangle", 0.22, 0.16, now);       // D5
+          this.playTone(880.00, "sine", 0.35, 0.15, now + 0.05);    // A5
+          this.playTone(1174.66, "sine", 0.4, 0.12, now + 0.1);     // D6
+          this.playWhoosh();
+        } else if (quality === "good") {
+          this.playTone(523.25, "triangle", 0.2, 0.14, now);
+          this.playTone(659.25, "sine", 0.25, 0.12, now + 0.04);
+          this.playWhoosh();
+        } else {
+          // Stumble sound
+          this.playTone(165, "sawtooth", 0.18, 0.12, now);
+          this.playTone(125, "sawtooth", 0.24, 0.12, now + 0.06);
+        }
+      }
+
+      // SFX: Warm crowd applause
+      playApplause(duration = 1.4) {
+        this.init();
+        if (!this.ctx || this.isMuted) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = this.ctx.sampleRate * duration;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          const env = Math.sin((i / bufferSize) * Math.PI);
+          data[i] = (Math.random() * 2 - 1) * env * 0.55;
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.value = 1200;
+        filter.Q.value = 0.7;
+
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.18, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        noise.connect(filter);
+        filter.connect(g);
+        g.connect(this.masterGain);
+        noise.start(now);
+      }
+
+      // SFX: Victory fanfare
+      playFanfare() {
+        this.init();
+        if (!this.ctx || this.isMuted) return;
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => {
+          this.playTone(n, "triangle", 0.45, 0.18, now + i * 0.14);
+        });
+        this.playApplause(2.2);
+      }
+    }
+
+    const audio = new SkatingAudioEngine();
+
+    /*************************************************************************
+     * 3. ESTADO GLOBAL DEL JUEGO
+     *************************************************************************/
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const state = {
+      mode: "menu", // menu | playing | kisscry | victory
+      selectedStartPhase: 0,
+      stageIndex: 0,
+      roundIndex: 0, // 0..4
+      score: 0,
+      totalScore: 0,
+      targetScore: 900,
+      combo: 0,
+      maxCombo: 0,
+      lives: 4,
+      applause: 15, // 0..100
+      time: 0,
+
+      // Skater animation state
+      skater: {
+        x: 0.5, // normalized 0..1 on rink width
+        y: 0.5, // normalized 0..1 on rink height
+        angle: 0,
+        action: "glide", // glide | jump | spin | flip | pose | stumble
+        actionTimer: 0,
+        actionDuration: 0.65,
+        jumpHeight: 0,
+        spinAngle: 0,
+        flipAngle: 0,
+        trail: []
+      },
+
+      // Rhythm cue track
+      cues: [],
+      cuesSpawned: 0,
+      cuesResolved: 0,
+      spawnTimer: 0,
+      totalCues: 14,
+
+      // Effects
+      particles: [],
+      floatingTexts: [],
+      confetti: [],
+      crowdFlash: 0,
+      roundEndDelay: 0
+    };
+
+    /*************************************************************************
+     * 4. RESPONSIVE CANVAS
+     *************************************************************************/
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    /*************************************************************************
+     * 5. LÓGICA DE JUEGO Y RONDAS
+     *************************************************************************/
+    function getRoundTarget(stageIdx, roundIdx) {
+      const s = STAGES[stageIdx];
+      return Math.round(s.baseTarget + roundIdx * (260 + stageIdx * 95));
+    }
+
+    function startRound(stageIdx, roundIdx) {
+      state.stageIndex = stageIdx;
+      state.roundIndex = roundIdx;
+      state.mode = "playing";
+      state.score = 0;
+      state.targetScore = getRoundTarget(stageIdx, roundIdx);
+      state.combo = 0;
+      state.maxCombo = 0;
+      state.lives = 4;
+      state.applause = 15;
+      state.cues = [];
+      state.cuesSpawned = 0;
+      state.cuesResolved = 0;
+      state.spawnTimer = 0.8;
+      state.totalCues = STAGES[stageIdx].routineLength + roundIdx * 2;
+      state.roundEndDelay = 0;
+      state.skater.action = "glide";
+      state.skater.actionTimer = 0;
+      state.skater.trail = [];
+      state.particles = [];
+      state.floatingTexts = [];
+
+      // Toggle UI
+      document.getElementById("startScreen").classList.add("hidden");
+      document.getElementById("kissCryScreen").classList.add("hidden");
+      document.getElementById("victoryScreen").classList.add("hidden");
+      document.getElementById("hudOverlay").classList.remove("hidden");
+      document.getElementById("controlsOverlay").classList.remove("hidden");
+
+      updateHUD();
+      audio.startMusic(stageIdx);
+    }
+
+    function updateHUD() {
+      const s = STAGES[state.stageIndex];
+      document.getElementById("hudPhaseBadge").textContent = s.badge;
+      document.getElementById("hudStageName").textContent = s.name;
+      document.getElementById("hudRoundText").textContent = `Ronda ${state.roundIndex + 1} / 5`;
+      document.getElementById("hudScore").textContent = state.score;
+      document.getElementById("hudTarget").textContent = state.targetScore;
+      const mult = 1 + Math.floor(state.combo / 4);
+      document.getElementById("hudCombo").textContent = `${state.combo} (x${mult})`;
+
+      // Hearts
+      const heartsEl = document.getElementById("hudLives");
+      let h = "";
+      for (let i = 0; i < 4; i++) {
+        h += i < state.lives ? "<span>❤️</span>" : "<span class='opacity-25'>🤍</span>";
+      }
+      heartsEl.innerHTML = h;
+
+      // Progress
+      const pct = Math.min(100, (state.cuesResolved / Math.max(1, state.totalCues)) * 100);
+      document.getElementById("hudProgressBar").style.width = `${pct}%`;
+      document.getElementById("hudApplauseBar").style.width = `${Math.min(100, state.applause)}%`;
+    }
+
+    function spawnCue() {
+      const moveId = MOVE_KEYS[Math.floor(Math.random() * MOVE_KEYS.length)];
+      const stage = STAGES[state.stageIndex];
+      const speed = stage.cueSpeedBase + state.roundIndex * 0.025;
+      state.cues.push({
+        id: Math.random(),
+        move: moveId,
+        progress: 0, // 0 (right edge) -> 1 (target zone) -> 1.25 (miss)
+        speed: speed,
+        resolved: false
+      });
+      state.cuesSpawned++;
+    }
+
+    function triggerMove(moveId) {
+      if (state.mode !== "playing") return;
+      audio.init();
+
+      // Visual press on mobile button
+      const btn = document.querySelector(`.move-btn[data-move="${moveId}"]`);
+      if (btn) {
+        btn.classList.add("pressed");
+        setTimeout(() => btn.classList.remove("pressed"), 110);
+      }
+
+      // Trigger skater animation immediately
+      state.skater.action = moveId;
+      state.skater.actionTimer = 0;
+      state.skater.actionDuration = moveId === "flip" ? 0.78 : moveId === "jump" ? 0.7 : 0.65;
+
+      // Check closest active cue
+      let bestCue = null;
+      let bestDist = Infinity;
+      for (const c of state.cues) {
+        if (c.resolved) continue;
+        const dist = Math.abs(c.progress - 1.0);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestCue = c;
+        }
+      }
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const sx = w * 0.5 + Math.cos(state.skater.angle) * w * 0.22;
+      const sy = h * 0.52 + Math.sin(state.skater.angle) * h * 0.09;
+
+      if (bestCue && bestDist <= 0.26) {
+        bestCue.resolved = true;
+        state.cuesResolved++;
+
+        if (bestCue.move === moveId) {
+          const isPerfect = bestDist <= 0.11;
+          state.combo++;
+          if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+          const mult = 1 + Math.floor(state.combo / 4);
+          const pts = (isPerfect ? 160 : 100) * mult;
+          state.score += pts;
+          state.applause = Math.min(100, state.applause + (isPerfect ? 12 : 7));
+          state.crowdFlash = isPerfect ? 1.0 : 0.5;
+
+          audio.playHit(isPerfect ? "perfect" : "good");
+          spawnParticles(sx, sy, isPerfect ? "#fbbf24" : "#38bdf8", isPerfect ? 22 : 12);
+          spawnFloatingText(sx, sy - 65, isPerfect ? `¡PERFECTO! +${pts}` : `¡BIEN! +${pts}`, isPerfect ? "#fde047" : "#7dd3fc");
+        } else {
+          registerMiss(sx, sy, "¡OTRO PASO!");
+        }
+      } else {
+        // Free-style flourish (small sparkles, no penalty if no cue nearby)
+        audio.playWhoosh();
+        spawnParticles(sx, sy, MOVES[moveId].color, 8);
+      }
+      updateHUD();
+    }
+
+    function registerMiss(sx, sy, label = "¡CUIDADO!") {
+      state.combo = 0;
+      state.lives = Math.max(0, state.lives - 1);
+      state.applause = Math.max(5, state.applause - 14);
+      state.skater.action = "stumble";
+      state.skater.actionTimer = 0;
+      state.skater.actionDuration = 0.55;
+      audio.playHit("miss");
+      spawnParticles(sx, sy, "#f43f5e", 10);
+      spawnFloatingText(sx, sy - 60, label, "#fb7185");
+      updateHUD();
+
+      if (state.lives <= 0) {
+        state.roundEndDelay = 0.65;
+      }
+    }
+
+    function finishRound() {
+      const passed = state.score >= state.targetScore && state.lives > 0;
+      if (passed) {
+        state.totalScore += state.score;
+        audio.playApplause(1.8);
+      }
+
+      // Check Olympic Finale victory!
+      if (passed && state.stageIndex === 3 && state.roundIndex === 4) {
+        showVictoryScreen();
+        return;
+      }
+
+      showKissAndCry(passed);
+    }
+
+    function showKissAndCry(passed) {
+      state.mode = "kisscry";
+      document.getElementById("hudOverlay").classList.add("hidden");
+      document.getElementById("controlsOverlay").classList.add("hidden");
+      document.getElementById("kissCryScreen").classList.remove("hidden");
+
+      const ratio = state.score / Math.max(1, state.targetScore);
+      const baseJudge = passed ? Math.min(10.0, 7.2 + (ratio - 1) * 3.8 + state.maxCombo * 0.08) : Math.max(3.5, 5.2 * ratio);
+      const avg = Math.min(10.0, Math.max(2.0, baseJudge));
+
+      document.getElementById("kcBadge").textContent = `${STAGES[state.stageIndex].shortName} • Ronda ${state.roundIndex + 1}/5`;
+      document.getElementById("kcTitle").textContent = passed ? "¡Clasificación Lograda!" : "¡A Seguir Entrenando!";
+      document.getElementById("kcJudgeAvg").textContent = avg.toFixed(1);
+      document.getElementById("kcScoreVal").textContent = state.score;
+      document.getElementById("kcTargetVal").textContent = state.targetScore;
+      document.getElementById("kcComboVal").textContent = state.maxCombo;
+
+      let quote = "¡No te rindas! Ajustemos los saltos y volvamos a la pista.";
+      if (passed) {
+        if (avg >= 9.0) {
+          quote = "¡Fue un triunfo! Seguro ganarás la medalla de oro";
+        } else if (avg >= 8.0) {
+          quote = "¡Brillante presentación! El público te ama.";
+        } else {
+          quote = "¡Buen trabajo en el hielo! Pasamos a la siguiente ronda.";
+        }
+      }
+      document.getElementById("kcDialogue").textContent = `"${quote}"`;
+
+      // Individual judge cards
+      const judgesRow = document.getElementById("kcJudgesRow");
+      judgesRow.innerHTML = "";
+      for (let i = 0; i < 5; i++) {
+        const jScore = Math.min(10, Math.max(2, avg + (Math.random() - 0.5) * 0.8)).toFixed(1);
+        const card = document.createElement("div");
+        card.className = "bg-white/10 border border-white/20 rounded-lg px-2 py-1 text-center min-w-[44px]";
+        card.innerHTML = `<div class="text-[9px] text-slate-300">J${i + 1}</div><div class="font-display text-sm text-amber-200">${jScore}</div>`;
+        judgesRow.appendChild(card);
+      }
+
+      const actionBtn = document.getElementById("kcActionBtn");
+      if (passed) {
+        if (state.roundIndex < 4) {
+          actionBtn.textContent = `Ronda ${state.roundIndex + 2} / 5 →`;
+        } else {
+          actionBtn.textContent = `Ir a ${STAGES[state.stageIndex + 1].shortName} →`;
+        }
+        actionBtn.onclick = () => {
+          if (state.roundIndex < 4) {
+            startRound(state.stageIndex, state.roundIndex + 1);
+          } else {
+            startRound(state.stageIndex + 1, 0);
+          }
+        };
+      } else {
+        actionBtn.textContent = "Reintentar Ronda ↻";
+        actionBtn.onclick = () => startRound(state.stageIndex, state.roundIndex);
+      }
+
+      drawKissAndCryScene(passed);
+    }
+
+    function showVictoryScreen() {
+      state.mode = "victory";
+      document.getElementById("hudOverlay").classList.add("hidden");
+      document.getElementById("controlsOverlay").classList.add("hidden");
+      document.getElementById("victoryScreen").classList.remove("hidden");
+      document.getElementById("vicTotalScore").textContent = state.totalScore;
+      audio.playFanfare();
+
+      // Spawn celebratory confetti
+      state.confetti = [];
+      for (let i = 0; i < 120; i++) {
+        state.confetti.push({
+          x: Math.random() * window.innerWidth,
+          y: Math.random() * -window.innerHeight,
+          w: 6 + Math.random() * 8,
+          h: 4 + Math.random() * 6,
+          vy: 1.8 + Math.random() * 3.2,
+          vx: (Math.random() - 0.5) * 1.6,
+          rot: Math.random() * Math.PI * 2,
+          color: ["#fbbf24", "#38bdf8", "#a855f7", "#f43f5e", "#34d399", "#ffffff"][i % 6]
+        });
+      }
+    }
+
+    /*************************************************************************
+     * 6. PARTÍCULAS Y TEXTOS FLOTANTES
+     *************************************************************************/
+    function spawnParticles(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 1.5 + Math.random() * 4.5;
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd - 1.2,
+          life: 1,
+          size: 2 + Math.random() * 4,
+          color
+        });
+      }
+    }
+
+    function spawnFloatingText(x, y, text, color) {
+      state.floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        life: 1.0
+      });
+    }
+
+    /*************************************************************************
+     * 7. DIBUJADO DEL GATITO PATINADOR (Blanco, traje negro-dorado-violeta)
+     *************************************************************************/
+    function drawCatSkater(c, x, y, scale, skater) {
+      c.save();
+      c.translate(x, y);
+      c.scale(scale, scale);
+
+      // Ice shadow
+      const shadowScale = Math.max(0.45, 1 - skater.jumpHeight / 140);
+      c.fillStyle = "rgba(15, 23, 42, 0.25)";
+      c.beginPath();
+      c.ellipse(0, 26, 26 * shadowScale, 8 * shadowScale, 0, 0, Math.PI * 2);
+      c.fill();
+
+      // Apply jump elevation
+      c.translate(0, -skater.jumpHeight);
+
+      // Backflip rotation!
+      if (skater.action === "flip") {
+        c.rotate(skater.flipAngle);
+      } else if (skater.action === "pose") {
+        c.rotate(-0.18);
+      } else if (skater.action === "stumble") {
+        c.rotate(Math.sin(state.time * 28) * 0.28);
+      }
+
+      // Spin horizontal squeeze
+      const spinScaleX = skater.action === "spin" ? Math.cos(skater.spinAngle) : 1;
+      const facing = spinScaleX < 0 ? -1 : 1;
+      c.scale(Math.max(0.32, Math.abs(spinScaleX)) * facing, 1);
+
+      // Fluffy white tail with golden tip shimmer
+      const tailWag = Math.sin(state.time * 5.5) * 6;
+      c.strokeStyle = "#f8fafc";
+      c.lineWidth = 8;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(-10, 4);
+      c.quadraticCurveTo(-30, -2 + tailWag, -34, -18 + tailWag);
+      c.stroke();
+
+      // Legs & silver ice skates
+      c.strokeStyle = "#e2e8f0";
+      c.lineWidth = 6;
+      const legOffset = skater.action === "pose" ? 14 : 0;
+      c.beginPath();
+      c.moveTo(-6, 12);
+      c.lineTo(-9, 25);
+      c.moveTo(6, 12);
+      c.lineTo(10 + legOffset, skater.action === "pose" ? 18 : 25);
+      c.stroke();
+
+      // Skate blades
+      c.strokeStyle = "#94a3b8";
+      c.lineWidth = 2.5;
+      c.beginPath();
+      c.moveTo(-15, 28);
+      c.lineTo(-2, 28);
+      c.moveTo(4 + legOffset, skater.action === "pose" ? 21 : 28);
+      c.lineTo(17 + legOffset, skater.action === "pose" ? 21 : 28);
+      c.stroke();
+
+      // Torso — sleek black, gold, and purple skating costume
+      const bodyGrad = c.createLinearGradient(-14, -16, 14, 16);
+      bodyGrad.addColorStop(0, "#1e1b4b");
+      bodyGrad.addColorStop(0.55, "#6b21a8");
+      bodyGrad.addColorStop(1, "#0f172a");
+      c.fillStyle = bodyGrad;
+      c.beginPath();
+      c.moveTo(-11, -14);
+      c.lineTo(11, -14);
+      c.lineTo(14, 10);
+      c.lineTo(-14, 10);
+      c.closePath();
+      c.fill();
+
+      // Gold trim & diamond accent
+      c.strokeStyle = "#fbbf24";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(-13, 8);
+      c.quadraticCurveTo(0, 14, 13, 8);
+      c.stroke();
+
+      c.fillStyle = "#fde047";
+      c.beginPath();
+      c.moveTo(0, -10);
+      c.lineTo(4, -3);
+      c.lineTo(0, 4);
+      c.lineTo(-4, -3);
+      c.closePath();
+      c.fill();
+
+      // Arms
+      c.strokeStyle = "#1e1b4b";
+      c.lineWidth = 5;
+      c.lineCap = "round";
+      if (skater.action === "pose" || skater.action === "jump") {
+        c.beginPath();
+        c.moveTo(-10, -10);
+        c.lineTo(-24, -22);
+        c.moveTo(10, -10);
+        c.lineTo(24, -22);
+        c.stroke();
+      } else {
+        c.beginPath();
+        c.moveTo(-10, -10);
+        c.lineTo(-22, -4);
+        c.moveTo(10, -10);
+        c.lineTo(22, -10);
+        c.stroke();
+      }
+
+      // White fluffy cat head
+      c.fillStyle = "#ffffff";
+      c.beginPath();
+      c.arc(0, -24, 16, 0, Math.PI * 2);
+      c.fill();
+
+      // Ears
+      c.beginPath();
+      c.moveTo(-14, -32);
+      c.lineTo(-12, -46);
+      c.lineTo(-3, -38);
+      c.closePath();
+      c.fill();
+
+      c.beginPath();
+      c.moveTo(14, -32);
+      c.lineTo(12, -46);
+      c.lineTo(3, -38);
+      c.closePath();
+      c.fill();
+
+      // Pink inner ears
+      c.fillStyle = "#f9a8d4";
+      c.beginPath();
+      c.moveTo(-11, -34);
+      c.lineTo(-10, -42);
+      c.lineTo(-5, -37);
+      c.closePath();
+      c.fill();
+      c.beginPath();
+      c.moveTo(11, -34);
+      c.lineTo(10, -42);
+      c.lineTo(5, -37);
+      c.closePath();
+      c.fill();
+
+      // Expressive yellow eyes
+      c.fillStyle = "#facc15";
+      c.beginPath();
+      c.ellipse(-6, -24, 3.6, 4.4, 0, 0, Math.PI * 2);
+      c.ellipse(6, -24, 3.6, 4.4, 0, 0, Math.PI * 2);
+      c.fill();
+      // Pupils
+      c.fillStyle = "#0f172a";
+      c.beginPath();
+      c.ellipse(-6, -24, 1.8, 3.2, 0, 0, Math.PI * 2);
+      c.ellipse(6, -24, 1.8, 3.2, 0, 0, Math.PI * 2);
+      c.fill();
+      // Eye sparkle
+      c.fillStyle = "#ffffff";
+      c.beginPath();
+      c.arc(-5, -25.5, 1.1, 0, Math.PI * 2);
+      c.arc(7, -25.5, 1.1, 0, Math.PI * 2);
+      c.fill();
+
+      // Cute nose & smile
+      c.fillStyle = "#fb7185";
+      c.beginPath();
+      c.arc(0, -19, 2.2, 0, Math.PI * 2);
+      c.fill();
+
+      // Gold sparkle ring on spin
+      if (skater.action === "spin") {
+        c.strokeStyle = "rgba(253, 224, 71, 0.85)";
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.ellipse(0, 2, 30, 9, 0, 0, Math.PI * 2);
+        c.stroke();
+      }
+
+      c.restore();
+    }
+
+    /*************************************************************************
+     * 8. DIBUJADO DEL KISS & CRY (Gatito con flores + Entrenador gris y blanco)
+     *************************************************************************/
+    function drawKissAndCryScene(passed) {
+      const kcCanvas = document.getElementById("kcCanvas");
+      const kctx = kcCanvas.getContext("2d");
+      const rect = kcCanvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      kcCanvas.width = rect.width * dpr;
+      kcCanvas.height = rect.height * dpr;
+      kctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const w = rect.width;
+      const h = rect.height;
+
+      // Backdrop gradient
+      const bg = kctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, "#1e1b4b");
+      bg.addColorStop(1, "#0f172a");
+      kctx.fillStyle = bg;
+      kctx.fillRect(0, 0, w, h);
+
+      // Decorative snowflakes / rings
+      kctx.strokeStyle = "rgba(251, 191, 36, 0.2)";
+      kctx.lineWidth = 3;
+      for (let i = 0; i < 5; i++) {
+        kctx.beginPath();
+        kctx.arc(w * 0.2 + i * 32, 34 + (i % 2) * 14, 14, 0, Math.PI * 2);
+        kctx.stroke();
+      }
+
+      // Kiss & Cry bench
+      kctx.fillStyle = "#334155";
+      kctx.fillRect(w * 0.12, h * 0.68, w * 0.76, h * 0.26);
+      kctx.fillStyle = "#475569";
+      kctx.fillRect(w * 0.12, h * 0.64, w * 0.76, 10);
+
+      // Gray-and-white Coach Cat (left)
+      const cx = w * 0.34;
+      const cy = h * 0.56;
+      kctx.save();
+      kctx.translate(cx, cy);
+      // Suit jacket
+      kctx.fillStyle = "#1e293b";
+      kctx.fillRect(-20, 4, 40, 38);
+      // White shirt & red tie
+      kctx.fillStyle = "#f8fafc";
+      kctx.beginPath();
+      kctx.moveTo(-7, 4);
+      kctx.lineTo(7, 4);
+      kctx.lineTo(0, 22);
+      kctx.closePath();
+      kctx.fill();
+      kctx.fillStyle = "#e11d48";
+      kctx.beginPath();
+      kctx.moveTo(-2, 4);
+      kctx.lineTo(2, 4);
+      kctx.lineTo(3, 19);
+      kctx.lineTo(0, 23);
+      kctx.lineTo(-3, 19);
+      kctx.closePath();
+      kctx.fill();
+
+      // Coach gray-and-white head
+      kctx.fillStyle = "#64748b";
+      kctx.beginPath();
+      kctx.arc(0, -12, 20, 0, Math.PI * 2);
+      kctx.fill();
+      // White muzzle patch
+      kctx.fillStyle = "#f8fafc";
+      kctx.beginPath();
+      kctx.ellipse(0, -4, 11, 8, 0, 0, Math.PI * 2);
+      kctx.fill();
+      // Ears
+      kctx.fillStyle = "#64748b";
+      kctx.beginPath();
+      kctx.moveTo(-17, -23);
+      kctx.lineTo(-14, -40);
+      kctx.lineTo(-4, -29);
+      kctx.closePath();
+      kctx.fill();
+      kctx.beginPath();
+      kctx.moveTo(17, -23);
+      kctx.lineTo(14, -40);
+      kctx.lineTo(4, -29);
+      kctx.closePath();
+      kctx.fill();
+      // Green eyes
+      kctx.fillStyle = "#22c55e";
+      kctx.beginPath();
+      kctx.arc(-7, -14, 3.8, 0, Math.PI * 2);
+      kctx.arc(7, -14, 3.8, 0, Math.PI * 2);
+      kctx.fill();
+      kctx.fillStyle = "#0f172a";
+      kctx.beginPath();
+      kctx.arc(-7, -14, 1.8, 0, Math.PI * 2);
+      kctx.arc(7, -14, 1.8, 0, Math.PI * 2);
+      kctx.fill();
+      // Smile
+      kctx.strokeStyle = "#334155";
+      kctx.lineWidth = 2;
+      kctx.beginPath();
+      kctx.arc(0, -5, 4, 0, Math.PI);
+      kctx.stroke();
+      kctx.restore();
+
+      // White Skater Cat (right)
+      drawCatSkater(kctx, w * 0.64, h * 0.57, 1.15, {
+        jumpHeight: 0,
+        action: passed ? "pose" : "glide",
+        spinAngle: 0,
+        flipAngle: 0
+      });
+
+      // Red and white bouquet of flowers held by the white cat
+      const fx = w * 0.57;
+      const fy = h * 0.56;
+      kctx.fillStyle = "#16a34a";
+      kctx.beginPath();
+      kctx.ellipse(fx, fy + 8, 8, 12, -0.3, 0, Math.PI * 2);
+      kctx.fill();
+      const flowerColors = ["#ef4444", "#ffffff", "#dc2626", "#f8fafc", "#ef4444"];
+      flowerColors.forEach((col, i) => {
+        kctx.fillStyle = col;
+        kctx.beginPath();
+        kctx.arc(fx - 8 + i * 4, fy - (i % 2) * 5, 4.5, 0, Math.PI * 2);
+        kctx.fill();
+      });
+    }
+
+    /*************************************************************************
+     * 9. BUCLE PRINCIPAL DE ACTUALIZACIÓN Y RENDER
+     *************************************************************************/
+    let lastTime = performance.now();
+
+    function update(dt) {
+      state.time += dt;
+
+      // Skater glides smoothly around the isometric rink
+      const speedMult = state.mode === "playing" ? 1.15 + state.stageIndex * 0.1 : 0.7;
+      state.skater.angle += dt * speedMult;
+
+      // Update skater action animations
+      if (state.skater.action !== "glide") {
+        state.skater.actionTimer += dt;
+        const p = Math.min(1, state.skater.actionTimer / state.skater.actionDuration);
+
+        if (state.skater.action === "jump") {
+          state.skater.jumpHeight = Math.sin(p * Math.PI) * 72;
+        } else if (state.skater.action === "flip") {
+          state.skater.jumpHeight = Math.sin(p * Math.PI) * 86;
+          state.skater.flipAngle = p * Math.PI * 2;
+        } else if (state.skater.action === "spin") {
+          state.skater.spinAngle = p * Math.PI * 8;
+          state.skater.jumpHeight = 0;
+        } else {
+          state.skater.jumpHeight = 0;
+        }
+
+        if (state.skater.actionTimer >= state.skater.actionDuration) {
+          state.skater.action = "glide";
+          state.skater.jumpHeight = 0;
+          state.skater.spinAngle = 0;
+          state.skater.flipAngle = 0;
+        }
+      }
+
+      // Fade crowd flash
+      if (state.crowdFlash > 0) state.crowdFlash = Math.max(0, state.crowdFlash - dt * 2.2);
+
+      // Playing mode cue updates
+      if (state.mode === "playing") {
+        if (state.roundEndDelay > 0) {
+          state.roundEndDelay -= dt;
+          if (state.roundEndDelay <= 0) {
+            finishRound();
+          }
+        } else {
+          const stage = STAGES[state.stageIndex];
+          const spawnInterval = Math.max(0.62, stage.spawnIntervalBase - state.roundIndex * 0.08);
+          if (state.cuesSpawned < state.totalCues) {
+            state.spawnTimer -= dt;
+            if (state.spawnTimer <= 0) {
+              spawnCue();
+              state.spawnTimer = spawnInterval;
+            }
+          }
+
+          for (const c of state.cues) {
+            if (c.resolved) continue;
+            c.progress += c.speed * dt;
+            if (c.progress > 1.24) {
+              c.resolved = true;
+              state.cuesResolved++;
+              const w = window.innerWidth;
+              const h = window.innerHeight;
+              const sx = w * 0.5 + Math.cos(state.skater.angle) * w * 0.22;
+              const sy = h * 0.52 + Math.sin(state.skater.angle) * h * 0.09;
+              registerMiss(sx, sy, "¡TARDE!");
+            }
+          }
+
+          // Check round completion
+          if (state.cuesResolved >= state.totalCues && state.lives > 0) {
+            state.roundEndDelay = 0.75;
+          }
+        }
+      }
+
+      // Skate blade trail
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const sx = w * 0.5 + Math.cos(state.skater.angle) * w * 0.22;
+      const sy = h * 0.52 + Math.sin(state.skater.angle) * h * 0.09;
+      if (state.skater.jumpHeight < 8) {
+        state.skater.trail.push({ x: sx, y: sy + 26, life: 1 });
+        if (state.skater.trail.length > 28) state.skater.trail.shift();
+      }
+      state.skater.trail.forEach((t) => (t.life -= dt * 1.1));
+
+      // Particles
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vy += 0.12;
+        pt.life -= dt * 1.6;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+
+      // Floating texts
+      for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.y -= dt * 42;
+        ft.life -= dt * 1.25;
+        if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+      }
+
+      // Confetti
+      for (const cf of state.confetti) {
+        cf.x += cf.vx;
+        cf.y += cf.vy;
+        cf.rot += dt * 3;
+        if (cf.y > h + 20) {
+          cf.y = -20;
+          cf.x = Math.random() * w;
+        }
+      }
+    }
+
+    function render() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const stage = STAGES[state.mode === "menu" ? state.selectedStartPhase : state.stageIndex];
+
+      // 1. Arena background
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+      bgGrad.addColorStop(0, stage.bgTop);
+      bgGrad.addColorStop(1, stage.bgBottom);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // 2. Crowd grandstands
+      const crowdRows = 3 + stage.id;
+      for (let r = 0; r < crowdRows; r++) {
+        const ry = h * 0.19 + r * 18;
+        ctx.fillStyle = r % 2 === 0 ? "rgba(15, 23, 42, 0.55)" : "rgba(30, 41, 59, 0.55)";
+        ctx.fillRect(0, ry, w, 16);
+
+        const step = 18;
+        for (let x = 10; x < w; x += step) {
+          const bounce = state.crowdFlash > 0 ? Math.sin(state.time * 18 + x) * 4 * state.crowdFlash : 0;
+          ctx.fillStyle = stage.crowdColors[(Math.floor(x / step) + r) % stage.crowdColors.length];
+          ctx.beginPath();
+          ctx.arc(x, ry + 8 + bounce, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Arena Banner
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.fillRect(0, h * 0.31, w, 24);
+      ctx.font = "700 12px Fredoka, sans-serif";
+      ctx.fillStyle = "#fde68a";
+      ctx.textAlign = "center";
+      ctx.fillText(`★  ${stage.bannerText}  ★`, w * 0.5, h * 0.31 + 16);
+
+      // 3. Gleaming Isometric Ice Rink
+      const cx = w * 0.5;
+      const cy = h * 0.54;
+      const rx = w * 0.44;
+      const ry = h * 0.21;
+
+      // Rink outer border
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 5, rx + 10, ry + 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const iceGrad = ctx.createLinearGradient(cx, cy - ry, cx, cy + ry);
+      iceGrad.addColorStop(0, stage.iceTop);
+      iceGrad.addColorStop(1, stage.iceBottom);
+      ctx.fillStyle = iceGrad;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Center ice decor (Olympic rings for stage 4, snowflake for others)
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1, 0.45);
+      if (stage.id === 3) {
+        const ringCols = ["#0284c7", "#facc15", "#0f172a", "#16a34a", "#dc2626"];
+        const ringOff = [[-60, -10], [-30, 20], [0, -10], [30, 20], [60, -10]];
+        ctx.lineWidth = 6;
+        ringOff.forEach(([ox, oy], i) => {
+          ctx.strokeStyle = ringCols[i];
+          ctx.globalAlpha = 0.28;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 26, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+      } else {
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 80, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 4. Skate blade trail
+      ctx.lineWidth = 2.5;
+      for (let i = 1; i < state.skater.trail.length; i++) {
+        const t0 = state.skater.trail[i - 1];
+        const t1 = state.skater.trail[i];
+        if (t1.life <= 0) continue;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${t1.life * 0.65})`;
+        ctx.beginPath();
+        ctx.moveTo(t0.x, t0.y);
+        ctx.lineTo(t1.x, t1.y);
+        ctx.stroke();
+      }
+
+      // 5. Skater Cat
+      const sx = cx + Math.cos(state.skater.angle) * (w * 0.22);
+      const sy = cy - 12 + Math.sin(state.skater.angle) * (h * 0.09);
+      const catScale = Math.min(1.25, Math.max(0.85, w / 800));
+      drawCatSkater(ctx, sx, sy, catScale, state.skater);
+
+      // 6. Animated Spotlights
+      for (let i = 0; i < 2; i++) {
+        const spotX = w * (0.25 + i * 0.5) + Math.sin(state.time * 0.9 + i * 2) * w * 0.14;
+        const grad = ctx.createLinearGradient(spotX, 0, sx, sy);
+        grad.addColorStop(0, stage.spotColor);
+        grad.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(spotX - 30, 0);
+        ctx.lineTo(spotX + 30, 0);
+        ctx.lineTo(sx + 70, sy + 20);
+        ctx.lineTo(sx - 70, sy + 20);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 7. Rhythm Cue Track (only during play)
+      if (state.mode === "playing") {
+        renderRhythmTrack(w, h);
+      }
+
+      // 8. Particles
+      for (const pt of state.particles) {
+        ctx.globalAlpha = Math.max(0, pt.life);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 9. Floating Texts
+      for (const ft of state.floatingTexts) {
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.font = "700 20px Fredoka, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#0f172a";
+        ctx.fillText(ft.text, ft.x + 2, ft.y + 2);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+      }
+      ctx.globalAlpha = 1;
+
+      // 10. Victory Confetti
+      if (state.mode === "victory") {
+        for (const cf of state.confetti) {
+          ctx.save();
+          ctx.translate(cf.x, cf.y);
+          ctx.rotate(cf.rot);
+          ctx.fillStyle = cf.color;
+          ctx.fillRect(-cf.w / 2, -cf.h / 2, cf.w, cf.h);
+          ctx.restore();
+        }
+      }
+    }
+
+    function renderRhythmTrack(w, h) {
+      const trackY = h - (w < 640 ? 112 : 128);
+      const trackLeft = w * 0.1;
+      const trackRight = w * 0.9;
+      const hitX = trackLeft + (trackRight - trackLeft) * 0.18;
+
+      // Track background bar
+      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(trackLeft, trackY - 26, trackRight - trackLeft, 52, 26);
+      ctx.fill();
+      ctx.stroke();
+
+      // Target hit ring
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 4;
+      ctx.fillStyle = "rgba(251, 191, 36, 0.18)";
+      ctx.beginPath();
+      ctx.arc(hitX, trackY, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Incoming cues
+      for (const c of state.cues) {
+        if (c.resolved) continue;
+        const m = MOVES[c.move];
+        const x = trackRight - (trackRight - hitX) * c.progress;
+        if (x < trackLeft - 20 || x > trackRight + 20) continue;
+
+        ctx.fillStyle = m.color;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(x, trackY, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = "18px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(m.icon, x, trackY + 1);
+      }
+      ctx.textBaseline = "alphabetic";
+    }
+
+    function gameLoop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    /*************************************************************************
+     * 10. EVENTOS DE USUARIO (Teclado, Táctil, Menús, Audio)
+     *************************************************************************/
+    window.addEventListener("keydown", (e) => {
+      if (state.mode !== "playing") return;
+      const k = e.key.toLowerCase();
+      if (k === "arrowleft" || k === "a") triggerMove("spin");
+      else if (k === "arrowup" || k === "w" || k === " ") triggerMove("jump");
+      else if (k === "arrowdown" || k === "s") triggerMove("flip");
+      else if (k === "arrowright" || k === "d") triggerMove("pose");
+    });
+
+    document.querySelectorAll(".move-btn").forEach((btn) => {
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        triggerMove(btn.dataset.move);
+      });
+    });
+
+    // Phase selector buttons
+    document.querySelectorAll(".phase-sel-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.selectedStartPhase = parseInt(btn.dataset.phase, 10);
+        document.querySelectorAll(".phase-sel-btn").forEach((b) => {
+          b.className = "phase-sel-btn rounded-xl p-2 border border-white/20 bg-white/5 hover:bg-white/15 text-center transition cursor-pointer";
+        });
+        btn.className = "phase-sel-btn rounded-xl p-2 border-2 border-amber-400 bg-amber-500/25 text-center transition cursor-pointer";
+      });
+    });
+
+    document.getElementById("playBtn").addEventListener("click", () => {
+      state.totalScore = 0;
+      startRound(state.selectedStartPhase, 0);
+    });
+
+    document.getElementById("kcMenuBtn").addEventListener("click", () => {
+      audio.stopMusic();
+      state.mode = "menu";
+      document.getElementById("kissCryScreen").classList.add("hidden");
+      document.getElementById("startScreen").classList.remove("hidden");
+    });
+
+    document.getElementById("vicReplayBtn").addEventListener("click", () => {
+      document.getElementById("victoryScreen").classList.add("hidden");
+      document.getElementById("startScreen").classList.remove("hidden");
+      state.mode = "menu";
+    });
+
+    // Audio controls
+    document.getElementById("muteBtn").addEventListener("click", () => {
+      audio.init();
+      const muted = audio.toggleMute();
+      document.getElementById("muteIcon").textContent = muted ? "🔇" : "🎵";
+      document.getElementById("muteText").textContent = muted ? "Silencio" : "Música ON";
+    });
+
+    document.getElementById("volumeSlider").addEventListener("input", (e) => {
+      audio.init();
+      audio.setVolume(e.target.value);
+    });
+
+    // Start loop on load
+    window.onload = () => {
+      lastTime = performance.now();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>

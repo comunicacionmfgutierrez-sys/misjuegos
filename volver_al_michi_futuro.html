@@ -1,0 +1,1836 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Volver al Michi-Futuro</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070914;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #ffffff;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #game {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      background: #070914;
+    }
+
+    /* HUD superior */
+    #hud {
+      position: fixed;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .hud-box {
+      background: rgba(8, 12, 28, 0.86);
+      border: 2px solid #00f0ff;
+      border-radius: 12px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.25);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      backdrop-filter: blur(5px);
+    }
+    .hud-actions {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    .hud-btn {
+      cursor: pointer;
+      background: linear-gradient(135deg, #ff2e93, #ff7b00);
+      border: 2px solid #fff;
+      border-radius: 10px;
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 6px 10px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+    }
+    .hud-btn.secondary {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    }
+    .hud-btn:active { transform: scale(0.94); }
+
+    /* Barra de progreso */
+    #progressWrap {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(460px, 84vw);
+      height: 12px;
+      background: rgba(10, 12, 28, 0.85);
+      border: 2px solid #ffe169;
+      border-radius: 99px;
+      overflow: hidden;
+      z-index: 10;
+      display: none;
+      pointer-events: none;
+    }
+    #progressFill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #00f0ff, #ffe169, #ff2e93);
+      transition: width 0.08s linear;
+    }
+
+    /* Barra de vida del Jefe Final Biff */
+    #bossBar {
+      position: fixed;
+      top: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(500px, 88vw);
+      z-index: 12;
+      display: none;
+      pointer-events: none;
+      text-align: center;
+    }
+    #bossLabel {
+      font-size: 13px;
+      font-weight: 900;
+      color: #ff4d6d;
+      text-shadow: 0 2px 4px #000;
+      margin-bottom: 4px;
+      letter-spacing: 1px;
+    }
+    #bossTrack {
+      width: 100%;
+      height: 16px;
+      background: rgba(20, 4, 12, 0.9);
+      border: 2px solid #ff4d6d;
+      border-radius: 99px;
+      overflow: hidden;
+      box-shadow: 0 0 16px rgba(255, 46, 147, 0.55);
+    }
+    #bossFill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ff2e93, #ffae00);
+      transition: width 0.12s ease;
+    }
+
+    /* Diálogo / Toast */
+    #dialog {
+      position: fixed;
+      bottom: 92px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: min(580px, 92vw);
+      background: rgba(8, 12, 30, 0.92);
+      border: 2px solid #ffe169;
+      border-radius: 12px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      z-index: 11;
+      display: none;
+      pointer-events: none;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.55);
+    }
+
+    /* Menú principal y selector de personajes */
+    #menuOverlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(7, 9, 20, 0.48);
+      z-index: 20;
+      padding: 12px;
+      overflow-y: auto;
+    }
+    .menu-card {
+      background: rgba(10, 14, 34, 0.9);
+      border: 2px solid #00f0ff;
+      border-radius: 20px;
+      padding: 16px 18px;
+      max-width: 720px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 12px 44px rgba(0,0,0,0.65), 0 0 26px rgba(0,240,255,0.22);
+      backdrop-filter: blur(7px);
+    }
+    .title {
+      font-size: clamp(22px, 4.8vw, 38px);
+      font-weight: 900;
+      margin: 0 0 4px 0;
+      background: linear-gradient(90deg, #00f0ff, #ffe169, #ff2e93);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .subtitle {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin: 0 0 12px 0;
+    }
+
+    .char-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .char-card {
+      flex: 1;
+      min-width: 185px;
+      max-width: 280px;
+      padding: 8px 12px 10px;
+      border-radius: 16px;
+      border: 2px solid #334155;
+      background: rgba(18, 25, 52, 0.92);
+      color: #fff;
+      cursor: pointer;
+      transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .char-card.active {
+      border-color: #ffe169;
+      background: rgba(42, 26, 74, 0.95);
+      box-shadow: 0 0 18px rgba(255, 225, 71, 0.45);
+      transform: translateY(-2px);
+    }
+    .preview-canvas {
+      width: 128px;
+      height: 118px;
+      display: block;
+      margin-bottom: 2px;
+    }
+    .char-name {
+      font-size: 15px;
+      font-weight: 900;
+      color: #fff;
+    }
+    .char-desc {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 2px;
+      line-height: 1.25;
+    }
+
+    .play-btn {
+      background: linear-gradient(135deg, #00d2ff, #ff2e93);
+      border: 2px solid #fff;
+      border-radius: 14px;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 900;
+      padding: 10px 26px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(255, 46, 147, 0.42);
+      margin-bottom: 12px;
+      letter-spacing: 0.5px;
+    }
+    .play-btn:active { transform: scale(0.96); }
+
+    .world-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(106px, 1fr));
+      gap: 7px;
+      margin-top: 4px;
+    }
+    .world-btn {
+      background: rgba(18, 25, 52, 0.94);
+      border: 1.5px solid #00f0ff;
+      border-radius: 10px;
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 5px;
+      cursor: pointer;
+    }
+    .world-btn.boss {
+      border-color: #ff4d6d;
+      background: rgba(74, 12, 28, 0.95);
+      color: #ffd6e0;
+    }
+    .world-btn:hover { background: rgba(34, 52, 98, 0.96); }
+
+    /* Controles táctiles */
+    #touchControls {
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 15;
+    }
+    .t-group {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .t-btn {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      background: rgba(10, 16, 40, 0.72);
+      color: #fff;
+      font-size: 24px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+      backdrop-filter: blur(4px);
+    }
+    .t-btn.jump {
+      width: 74px;
+      height: 74px;
+      background: linear-gradient(135deg, rgba(255,46,147,0.88), rgba(255,174,0,0.88));
+      font-size: 22px;
+    }
+    .t-btn.ally {
+      width: 68px;
+      height: 68px;
+      background: linear-gradient(135deg, rgba(0,210,255,0.88), rgba(99,102,241,0.88));
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      text-align: center;
+      line-height: 1.05;
+    }
+    .t-btn.ally.ready {
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.75);
+      border-color: #ffe169;
+    }
+    .t-btn.ally.cooling {
+      opacity: 0.5;
+      filter: grayscale(0.5);
+    }
+    .t-btn:active { transform: scale(0.92); }
+    @media (min-width: 900px) {
+      #touchControls { opacity: 0.78; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-box">
+      <span id="hudWorld">1985 • 1-1</span>
+      <span id="hudCoins">⚡ 0</span>
+      <span id="hudScore">PTS 0</span>
+      <span id="hudLives">❤️❤️❤️</span>
+    </div>
+    <div class="hud-actions">
+      <button id="btnMute" class="hud-btn secondary" type="button">🔊 SFX</button>
+      <button id="btnPause" class="hud-btn" type="button">⏸ PAUSA</button>
+      <button id="btnMenu" class="hud-btn" type="button">🏠 MENÚ</button>
+    </div>
+  </div>
+
+  <div id="progressWrap"><div id="progressFill"></div></div>
+
+  <div id="bossBar">
+    <div id="bossLabel">⚡ BIFF TANNEN • FASE 1 ⚡</div>
+    <div id="bossTrack"><div id="bossFill"></div></div>
+  </div>
+
+  <div id="dialog"></div>
+
+  <!-- Menú principal -->
+  <div id="menuOverlay">
+    <div class="menu-card">
+      <h1 class="title">VOLVER AL MICHI-FUTURO</h1>
+      <p class="subtitle">Gatos súper detallados • Outfits por época • Compañero en vivo • 5 Mundos × 2 Niveles • Jefe Final Biff</p>
+
+      <div class="char-row">
+        <button id="pickMarty" class="char-card active" type="button">
+          <canvas id="previewMarty" class="preview-canvas" width="128" height="118"></canvas>
+          <span class="char-name">MARTY McFLY</span>
+          <span class="char-desc">Gato gris atigrado • Más rápido + Doble Salto<br>Aliado: DOC (Pulso Temporal [E])</span>
+        </button>
+        <button id="pickDoc" class="char-card" type="button">
+          <canvas id="previewDoc" class="preview-canvas" width="128" height="118"></canvas>
+          <span class="char-name">DOC BROWN</span>
+          <span class="char-desc">Gato naranja atigrado • Planeo aéreo al mantener salto<br>Aliado: MARTY (Impulso Hoverboard [E])</span>
+        </button>
+      </div>
+
+      <button id="btnPlay" class="play-btn" type="button">🚀 ¡A 88 MILLAS! (INICIAR 1-1)</button>
+
+      <div class="world-grid">
+        <button class="world-btn" data-w="0" data-l="0" type="button">1-1 • 1985<br>Twin Pines</button>
+        <button class="world-btn" data-w="0" data-l="1" type="button">1-2 • 1985<br>Hill Valley</button>
+        <button class="world-btn" data-w="1" data-l="0" type="button">2-1 • 1955<br>Lou's Cafe</button>
+        <button class="world-btn" data-w="1" data-l="1" type="button">2-2 • 1955<br>Torre Reloj</button>
+        <button class="world-btn" data-w="2" data-l="0" type="button">3-1 • 2015<br>Café 80's</button>
+        <button class="world-btn" data-w="2" data-l="1" type="button">3-2 • 2015<br>Tribunal</button>
+        <button class="world-btn" data-w="3" data-l="0" type="button">4-1 • 1855<br>Cañón</button>
+        <button class="world-btn" data-w="3" data-l="1" type="button">4-2 • 1855<br>Tren Mina</button>
+        <button class="world-btn" data-w="4" data-l="0" type="button">5-1 • 1985-A<br>Biffworld</button>
+        <button class="world-btn boss" data-w="4" data-l="1" type="button">5-2 • JEFE<br>BIFF TANNEN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controles táctiles -->
+  <div id="touchControls">
+    <div class="t-group">
+      <button id="tLeft" class="t-btn" type="button" aria-label="Izquierda">◀</button>
+      <button id="tRight" class="t-btn" type="button" aria-label="Derecha">▶</button>
+    </div>
+    <div class="t-group">
+      <button id="tAlly" class="t-btn ally ready" type="button" aria-label="Interactuar con compañero">DOC<br>[E]</button>
+      <button id="tJump" class="t-btn jump" type="button" aria-label="Saltar">⬆</button>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      // Referencias DOM
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const pMartyCanvas = document.getElementById('previewMarty');
+      const pMartyCtx = pMartyCanvas.getContext('2d');
+      const pDocCanvas = document.getElementById('previewDoc');
+      const pDocCtx = pDocCanvas.getContext('2d');
+
+      const menuOverlay = document.getElementById('menuOverlay');
+      const hudWorld = document.getElementById('hudWorld');
+      const hudCoins = document.getElementById('hudCoins');
+      const hudScore = document.getElementById('hudScore');
+      const hudLives = document.getElementById('hudLives');
+      const progressWrap = document.getElementById('progressWrap');
+      const progressFill = document.getElementById('progressFill');
+      const bossBar = document.getElementById('bossBar');
+      const bossLabel = document.getElementById('bossLabel');
+      const bossFill = document.getElementById('bossFill');
+      const dialogEl = document.getElementById('dialog');
+
+      const pickMarty = document.getElementById('pickMarty');
+      const pickDoc = document.getElementById('pickDoc');
+      const btnPlay = document.getElementById('btnPlay');
+      const btnPause = document.getElementById('btnPause');
+      const btnMenu = document.getElementById('btnMenu');
+      const btnMute = document.getElementById('btnMute');
+      const tLeft = document.getElementById('tLeft');
+      const tRight = document.getElementById('tRight');
+      const tJump = document.getElementById('tJump');
+      const tAlly = document.getElementById('tAlly');
+
+      // Dimensiones seguras del canvas (siempre >= 320x240)
+      let viewW = Math.max(320, window.innerWidth || 960);
+      let viewH = Math.max(240, window.innerHeight || 540);
+      function resizeCanvas() {
+        viewW = Math.max(320, window.innerWidth || 960);
+        viewH = Math.max(240, window.innerHeight || 540);
+        canvas.width = viewW;
+        canvas.height = viewH;
+      }
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      // Helper para evitar double-fire entre touchstart y click
+      function bindTap(el, fn) {
+        let touched = false;
+        el.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          touched = true;
+          AudioSys.unlock();
+          fn(e);
+        }, { passive: false });
+        el.addEventListener('click', (e) => {
+          if (touched) { touched = false; return; }
+          AudioSys.unlock();
+          fn(e);
+        });
+      }
+
+      // Helper para roundRect compatible con todos los navegadores
+      function cRound(c, x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        c.beginPath();
+        c.moveTo(x + rad, y);
+        c.lineTo(x + w - rad, y);
+        c.quadraticCurveTo(x + w, y, x + w, y + rad);
+        c.lineTo(x + w, y + h - rad);
+        c.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+        c.lineTo(x + rad, y + h);
+        c.quadraticCurveTo(x, y + h, x, y + h - rad);
+        c.lineTo(x, y + rad);
+        c.quadraticCurveTo(x, y, x + rad, y);
+        c.closePath();
+      }
+
+      // Audio Chiptune con Web Audio API y botón Mute
+      const AudioSys = (() => {
+        let actx = null;
+        let muted = false;
+        function ensure() {
+          if (muted) return;
+          try {
+            if (!actx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (AC) actx = new AC();
+            }
+            if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+          } catch (_) {}
+        }
+        function tone(freq, dur, type = 'square', vol = 0.055, slide = 0) {
+          if (muted) return;
+          try {
+            ensure();
+            if (!actx) return;
+            const osc = actx.createOscillator();
+            const gain = actx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, actx.currentTime);
+            if (slide) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), actx.currentTime + dur);
+            }
+            gain.gain.setValueAtTime(vol, actx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+            osc.connect(gain);
+            gain.connect(actx.destination);
+            osc.start();
+            osc.stop(actx.currentTime + dur);
+          } catch (_) {}
+        }
+        return {
+          unlock: ensure,
+          toggleMute: () => { muted = !muted; return muted; },
+          jump: () => tone(260, 0.14, 'square', 0.05, 220),
+          doubleJump: () => tone(380, 0.14, 'triangle', 0.06, 260),
+          coin: () => { tone(880, 0.06, 'sine', 0.055); setTimeout(() => tone(1174, 0.09, 'sine', 0.05), 50); },
+          checkpoint: () => {
+            tone(523, 0.09, 'triangle', 0.06);
+            setTimeout(() => tone(659, 0.09, 'triangle', 0.06), 85);
+            setTimeout(() => tone(784, 0.14, 'triangle', 0.06), 170);
+          },
+          ally: () => {
+            tone(660, 0.08, 'triangle', 0.06);
+            setTimeout(() => tone(880, 0.08, 'triangle', 0.06), 70);
+            setTimeout(() => tone(1046, 0.12, 'sine', 0.055), 140);
+          },
+          hurt: () => tone(175, 0.22, 'sawtooth', 0.065, -100),
+          bossHit: () => tone(140, 0.18, 'square', 0.07, 150),
+          win: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.15, 'square', 0.06), i * 105)); }
+        };
+      })();
+
+      // Configuración de los 5 mundos y 10 niveles
+      const WORLDS = [
+        { year: '1985', hoverboard: false },
+        { year: '1955', hoverboard: false },
+        { year: '2015', hoverboard: true },
+        { year: '1855', hoverboard: false },
+        { year: '1985-A', hoverboard: false }
+      ];
+
+      const LEVEL_CFG = {
+        '0-0': { name: 'Twin Pines Mall', skyTop: '#060c24', skyBot: '#18244d', ground: '#262b3d', accent: '#ffae00', weather: 'rain_light', msgDoc: '1-1: Twin Pines Mall. ¡Lluvia leve y capós elásticos!', msgMarty: '1-1: ¡Twin Pines Mall! Usá los capós como trampolín.' },
+        '0-1': { name: 'Hill Valley Plaza', skyTop: '#0a0721', skyBot: '#291a54', ground: '#222638', accent: '#00f0ff', weather: 'storm', msgDoc: '1-2: ¡Tormenta eléctrica! Esquivá los cables con chispas.', msgMarty: '1-2: ¡Tormenta en Hill Valley! Subí por los carteles.' },
+        '1-0': { name: "Lou's Cafe", skyTop: '#ff9a8b', skyBot: '#ff6a88', ground: '#634133', accent: '#ffd447', weather: 'retro_dust', msgDoc: "2-1: ¡Lou's Cafe de 1955! Los toldos a cuadros rebotan.", msgMarty: "2-1: ¡Lou's Cafe! Rebotá en los toldos a cuadros." },
+        '1-1': { name: 'Torre del Reloj', skyTop: '#090f2b', skyBot: '#21355c', ground: '#382c26', accent: '#fff5b8', weather: 'storm', msgDoc: '2-2: ¡Cuidado con los rayos de la Torre del Reloj!', msgMarty: '2-2: ¡Escalá los andamios antes del rayo de las 10:04!' },
+        '2-0': { name: "Café 80's", skyTop: '#00d2ff', skyBot: '#9b51e0', ground: '#24144d', accent: '#ff2e93', weather: 'neon_petals', msgDoc: '3-1: ¡Pads anti-gravedad de impulso Hoverboard!', msgMarty: '3-1: ¡Autopista Aérea! Agarrá los pads de impulso.' },
+        '2-1': { name: 'Torre del Tribunal', skyTop: '#2b093d', skyBot: '#ff512f', ground: '#1a0f36', accent: '#00f0ff', weather: 'neon_petals', msgDoc: '3-2: ¡Barreras láser intermitentes y plataformas móviles!', msgMarty: '3-2: ¡Atardecer Cyberpunk! Cronometrá los láseres.' },
+        '3-0': { name: 'Cañón del Desierto', skyTop: '#ff9900', skyBot: '#cc4400', ground: '#8c4b22', accent: '#ffe169', weather: 'desert_wind', wind: -72, msgDoc: '4-1: ¡Viento en contra y cactus! Cuidá cada salto.', msgMarty: '4-1: ¡Cañón árido! El viento empuja hacia atrás.' },
+        '3-1': { name: 'El Tren de la Mina', skyTop: '#590d0d', skyBot: '#d95d24', ground: '#522814', accent: '#ffae00', weather: 'embers', msgDoc: '4-2: ¡Tablones colapsables! Se caen al pisarlos.', msgMarty: '4-2: ¡El Tren de la Mina! No te quedes quieto.' },
+        '4-0': { name: 'Biffworld', skyTop: '#14030c', skyBot: '#4a0d26', ground: '#261824', accent: '#ff2e93', weather: 'smog', msgDoc: '5-1: ¡Asfalto colapsable y guardias de Biff!', msgMarty: '5-1: ¡Biffworld distópico! Esquivá las barricadas.' },
+        '4-1': { name: 'Cima de la Torre', skyTop: '#1f030d', skyBot: '#6e0d25', ground: '#2b1320', accent: '#ffae00', weather: 'embers', msgDoc: '5-2: ¡JEFE FINAL: Biff Tannen! Saltá sobre su cabeza.', msgMarty: '5-2: ¡JEFE FINAL: Biff Tannen! ¡A salvar el futuro!' }
+      };
+
+      const ALLY_LINES = {
+        marty: [
+          ['¡Cuidado, Marty! Usá los capós.', '¡1.21 Gigavatios! Tocá E para Pulso Temporal.'],
+          ['¡No alteres 1955!', '¡El rayo cae a las 10:04!'],
+          ['¡En 2015 tu chaqueta se seca sola!', '¡Ojo con los drones policiales!'],
+          ['¡Bienvenidos a 1855! Ojo con el viento.', '¡Esos tablones no aguantan mucho!'],
+          ['¡Es el 1985-A de Biff!', '¡Saltá sobre Biff tras su ataque!']
+        ],
+        doc: [
+          ['¡Vamos Doc! Con E te doy impulso.', '¡Esquivá a los perros robot!'],
+          ['¡Doc, qué buen traje de 1955!', '¡Los toldos de Lou\'s Cafe rebotan!'],
+          ['¡Los Hoverboards son lo mejor!', '¡Cronometrá los láseres del Tribunal!'],
+          ['¡Cuidado con los cactus, Doc!', '¡En el Oeste parezco Clint Eastwood!'],
+          ['¡Recuperemos el almanaque, Doc!', '¡Yo te cubro contra Biff!']
+        ]
+      };
+
+      // Estado del juego
+      const GRAVITY = 1520;
+      let mode = 'menu';
+      let selectedChar = 'marty';
+      let worldIdx = 0;
+      let levelIdx = 0;
+      let curCfg = LEVEL_CFG['0-0'];
+      let levelLength = 5000;
+      let levelTime = 0;
+      let globalTime = 0;
+      let cameraX = 0;
+      let coinsTotal = 0;
+      let score = 0;
+      let lives = 3;
+      let flash = 0;
+      let dialogTimer = 0;
+      let boostTimer = 0;
+      let shakeTimer = 0;
+      let timeFreezeTimer = 0;
+      let allyCooldown = 0;
+      let allySupportTimer = 11;
+      let allyBubble = { text: '', timer: 0, x: 0, y: 0 };
+
+      const player = {
+        x: 80, y: 200, w: 38, h: 48,
+        vx: 0, vy: 0,
+        facing: 1,
+        onGround: false,
+        jumpsLeft: 2,
+        invuln: 0,
+        hoverboard: false,
+        anim: 0
+      };
+      let prevBottom = 248;
+
+      let platforms = [], enemies = [], coins = [], checkpoints = [], hazards = [];
+      let projectiles = [], shockwaves = [], particles = [], weatherDrops = [], allies = [], pickups = [];
+      let goal = null, boss = null;
+      let respawn = { x: 80, y: 200 };
+
+      const input = { left: false, right: false, jump: false, jumpPressed: false };
+
+      // Funciones utilitarias
+      function overlap(a, b) {
+        return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      }
+
+      function spawnParticles(x, y, color, count = 10, speed = 140) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const sp = (0.35 + Math.random() * 0.65) * speed;
+          particles.push({
+            x, y,
+            vx: Math.cos(ang) * sp,
+            vy: Math.sin(ang) * sp - 40,
+            color,
+            size: 3 + Math.random() * 4,
+            life: 0.35 + Math.random() * 0.35,
+            maxLife: 0.7
+          });
+        }
+      }
+
+      function initWeather() {
+        weatherDrops = [];
+        const count = (curCfg.weather === 'storm' || curCfg.weather === 'rain_light') ? 65 : 36;
+        for (let i = 0; i < count; i++) {
+          weatherDrops.push({
+            x: Math.random() * viewW,
+            y: Math.random() * viewH,
+            v: 120 + Math.random() * 190,
+            s: Math.random() * 2
+          });
+        }
+      }
+
+      function showDialog(text, dur = 3.2) {
+        dialogEl.textContent = text;
+        dialogEl.style.display = 'block';
+        dialogTimer = dur;
+      }
+
+      function updateHUD() {
+        const w = WORLDS[worldIdx] || WORLDS[0];
+        hudWorld.textContent = `${w.year} • ${worldIdx + 1}-${levelIdx + 1}`;
+        hudCoins.textContent = `⚡ ${coinsTotal}`;
+        hudScore.textContent = `PTS ${score}`;
+        hudLives.textContent = lives > 0 ? '❤️'.repeat(lives) : '💀';
+      }
+
+      function updateBossHUD() {
+        if (!boss) return;
+        const pct = Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100));
+        bossFill.style.width = `${pct}%`;
+        bossLabel.textContent = `⚡ BIFF TANNEN • FASE ${boss.phase} (${boss.hp}/${boss.maxHp}) ⚡`;
+      }
+
+      function updateAllyButton() {
+        const allyName = selectedChar === 'marty' ? 'DOC' : 'MARTY';
+        if (allyCooldown <= 0) {
+          tAlly.innerHTML = `${allyName}<br>[E]`;
+          tAlly.classList.add('ready');
+          tAlly.classList.remove('cooling');
+        } else {
+          tAlly.innerHTML = `${allyName}<br>${Math.ceil(allyCooldown)}s`;
+          tAlly.classList.remove('ready');
+          tAlly.classList.add('cooling');
+        }
+      }
+
+      function triggerAllyPower() {
+        if (mode !== 'play' || allyCooldown > 0) return;
+        const lines = ALLY_LINES[selectedChar][worldIdx] || ALLY_LINES[selectedChar][0];
+        allyCooldown = 9.0;
+        AudioSys.ally();
+
+        if (selectedChar === 'marty') {
+          timeFreezeTimer = 4.2;
+          if (lives < 3 && Math.random() < 0.35) lives += 1;
+          spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#00f0ff', 20, 200);
+          showDialog('👨‍🔬 DOC: "¡Pulso temporal! Enemigos frenados."', 2.4);
+          allyBubble = { text: '¡TIEMPO CONGELADO!', timer: 2.2, x: player.x + 19, y: player.y - 34 };
+        } else {
+          boostTimer = 4.0;
+          player.vy = Math.min(player.vy, -320);
+          spawnParticles(player.x + player.w / 2, player.y + player.h - 6, '#ff2e93', 20, 200);
+          showDialog('🛹 MARTY: "¡Impulso Hoverboard! ¡A 88 millas!"', 2.4);
+          allyBubble = { text: '¡IMPULSO LISTO!', timer: 2.2, x: player.x + 19, y: player.y - 34 };
+        }
+
+        for (const a of allies) {
+          if (Math.abs(a.x - player.x) < 320) {
+            a.wave = 1.6;
+            allyBubble.x = a.x;
+            allyBubble.y = a.y - 44;
+            allyBubble.text = lines[Math.floor(Math.random() * lines.length)];
+          }
+        }
+        updateHUD();
+        updateAllyButton();
+      }
+
+      function buildLevel(wI, lI) {
+        worldIdx = wI;
+        levelIdx = lI;
+        const w = WORLDS[wI];
+        curCfg = LEVEL_CFG[`${wI}-${lI}`] || LEVEL_CFG['0-0'];
+        const isBoss = (wI === 4 && lI === 1);
+
+        platforms = []; enemies = []; coins = []; checkpoints = []; hazards = [];
+        projectiles = []; shockwaves = []; particles = []; allies = []; pickups = [];
+        boss = null; goal = null;
+        cameraX = 0; levelTime = 0; boostTimer = 0; flash = 0; shakeTimer = 0;
+        timeFreezeTimer = 0; allyCooldown = 0; allySupportTimer = 11;
+        allyBubble = { text: '', timer: 0, x: 0, y: 0 };
+        initWeather();
+
+        const groundY = viewH - Math.max(96, Math.min(132, viewH * 0.19));
+        respawn = { x: 80, y: groundY - 64 };
+        player.x = respawn.x;
+        player.y = respawn.y;
+        player.vx = 0;
+        player.vy = 0;
+        player.facing = 1;
+        player.onGround = false;
+        player.jumpsLeft = selectedChar === 'marty' ? 2 : 1;
+        player.hoverboard = w.hoverboard;
+        player.invuln = 0;
+
+        if (isBoss) {
+          levelLength = viewW;
+          platforms.push({ x: -120, y: groundY, w: viewW + 240, h: 260, moving: false, ptype: 'normal' });
+          platforms.push({ x: viewW * 0.08, y: groundY - 110, w: Math.min(165, viewW * 0.22), h: 18, moving: false, ptype: 'glass' });
+          platforms.push({ x: viewW * 0.68, y: groundY - 110, w: Math.min(165, viewW * 0.22), h: 18, moving: false, ptype: 'glass' });
+          platforms.push({ x: viewW * 0.37, y: groundY - 210, w: Math.min(175, viewW * 0.25), h: 18, moving: false, ptype: 'glass' });
+
+          boss = {
+            x: viewW * 0.72, y: groundY - 112, w: 92, h: 112,
+            vx: -140, vy: 0, hp: 15, maxHp: 15,
+            phase: 1, timer: 1.6, telegraph: 0, nextAttack: 'charge',
+            hurt: 0, facing: -1, onGround: true
+          };
+          bossBar.style.display = 'block';
+          progressWrap.style.display = 'none';
+          updateBossHUD();
+
+          allies.push({
+            x: Math.max(46, viewW * 0.06),
+            y: groundY - 26,
+            char: selectedChar === 'marty' ? 'doc' : 'marty',
+            wave: 0,
+            lineIdx: 0,
+            greeted: false
+          });
+        } else {
+          bossBar.style.display = 'none';
+          progressWrap.style.display = 'block';
+          levelLength = 4600 + wI * 250 + lI * 200;
+
+          platforms.push({ x: -120, y: groundY, w: 640, h: 260, moving: false, ptype: 'normal' });
+          let cx = 520, i = 0;
+          while (cx < levelLength - 520) {
+            const gap = (w.hoverboard ? 94 : 78) + ((i * 29) % 58);
+            const segW = 280 + ((i * 61) % 230);
+            cx += gap;
+
+            let elev = (i % 3 === 1) ? -32 : (i % 4 === 2 ? -62 : 0);
+            if (wI === 0 && lI === 1) elev = -((i % 4) * 30);
+            if (wI === 1 && lI === 1) elev = -((i % 5) * 34);
+            if (wI === 2 && lI === 1) elev = -((i % 4) * 36);
+
+            let segType = 'normal';
+            if ((wI === 3 && lI === 1 && i % 3 === 1) || (wI === 4 && lI === 0 && i % 4 === 2)) segType = 'crumble';
+            platforms.push({ x: cx, y: groundY + elev, w: segW, h: 260, moving: false, ptype: segType, crumbleT: 0, fallen: false });
+
+            if (i % 2 === 0) {
+              const py = groundY + elev - 108;
+              const isMoving = ((wI === 2 && lI === 1) || (wI === 1 && lI === 1) || (i % 4 === 0 && wI >= 1));
+              let ptype = 'normal';
+              if ((wI === 0 && lI === 0) || (wI === 1 && lI === 0)) ptype = 'bouncy';
+              else if (wI === 2 && lI === 0) ptype = 'boost';
+              else if (wI === 3 && lI === 1) ptype = 'crumble';
+              platforms.push({
+                x: cx + 40, y: py, baseX: cx + 40, w: 145, h: 18,
+                moving: isMoving, range: 70, speed: 1.8 + wI * 0.2, phase: i,
+                ptype, crumbleT: 0, fallen: false
+              });
+              coins.push({ x: cx + 82, y: py - 28, got: false });
+              coins.push({ x: cx + 132, y: py - 28, got: false });
+            }
+
+            for (let c = 0; c < 3; c++) coins.push({ x: cx + 56 + c * 58, y: groundY + elev - 34, got: false });
+
+            if (i % 2 === 1) {
+              const eType = wI === 0 ? 'robodog' : wI === 1 ? 'bully' : wI === 2 ? 'drone' : wI === 3 ? 'outlaw' : 'guard';
+              enemies.push({
+                x: cx + segW * 0.55,
+                y: groundY + elev - (eType === 'drone' ? 92 : 44),
+                baseY: groundY + elev - (eType === 'drone' ? 92 : 44),
+                w: 44, h: 44,
+                vx: (eType === 'robodog' ? 92 : 70) + wI * 10,
+                minX: cx + 22, maxX: cx + segW - 64,
+                type: eType, alive: true, phase: i * 1.3
+              });
+            }
+
+            if (wI === 0 && lI === 1 && i % 2 === 1) hazards.push({ x: cx + segW * 0.36, y: groundY + elev - 26, w: 34, h: 26, htype: 'spark', timer: i });
+            else if (wI === 1 && lI === 1 && i % 3 === 1) hazards.push({ x: cx + segW * 0.44, y: 0, w: 30, h: groundY + elev, htype: 'lightning', timer: i * 0.9 });
+            else if (wI === 2 && lI === 1 && i % 2 === 1) hazards.push({ x: cx + segW * 0.48, y: groundY + elev - 86, w: 16, h: 86, htype: 'laser', timer: i * 0.7 });
+            else if (wI === 3 && lI === 0 && i % 2 === 1) hazards.push({ x: cx + segW * 0.44, y: groundY + elev - 38, w: 22, h: 38, htype: 'cactus', timer: 0 });
+            else if (wI === 4 && lI === 0 && i % 2 === 1) hazards.push({ x: cx + segW * 0.46, y: groundY + elev - 28, w: 38, h: 28, htype: 'barricade', timer: 0 });
+
+            if (checkpoints.length < 2 && cx > levelLength * (checkpoints.length === 0 ? 0.35 : 0.7)) {
+              checkpoints.push({ x: cx + 70, y: groundY + elev - 64, w: 36, h: 64, active: false });
+              allies.push({
+                x: cx + 118,
+                y: groundY + elev - 26,
+                char: selectedChar === 'marty' ? 'doc' : 'marty',
+                wave: 0,
+                lineIdx: checkpoints.length % 2,
+                greeted: false
+              });
+            }
+            cx += segW; i++;
+          }
+
+          platforms.push({ x: cx + 40, y: groundY, w: 680, h: 260, moving: false, ptype: 'normal' });
+          goal = { x: cx + 270, y: groundY - 64, w: 142, h: 64 };
+          allies.push({ x: 140, y: groundY - 26, char: selectedChar === 'marty' ? 'doc' : 'marty', wave: 1.5, lineIdx: 0, greeted: false });
+          allies.push({ x: cx + 220, y: groundY - 26, char: selectedChar === 'marty' ? 'doc' : 'marty', wave: 0, lineIdx: 1, greeted: false });
+        }
+
+        updateHUD();
+        updateAllyButton();
+        showDialog(selectedChar === 'marty' ? curCfg.msgMarty : curCfg.msgDoc);
+      }
+
+      // Dibujo súper detallado de Marty McFly y Doc Brown con outfits por época
+      function drawDetailedCat(c, charType, wIdx, time, animPhase, facing, options = {}) {
+        const isMarty = (charType === 'marty');
+        const blink = (Math.sin(time * 1.9 + (isMarty ? 0 : 1.7)) > 0.96);
+        const breathe = Math.sin(time * 3.4) * 1.3;
+        const tailWave = Math.sin(time * 5.2 + animPhase * 0.6) * 7;
+        const legSwing = options.walking ? Math.sin(animPhase * 1.2) * 5 : 0;
+        const ty = -6 + breathe * 0.5;
+        const hy = -20 + breathe * 0.7;
+
+        c.save();
+        c.scale(facing, 1);
+
+        // Rim light sutil
+        c.shadowColor = isMarty ? 'rgba(0, 240, 255, 0.32)' : 'rgba(255, 225, 105, 0.32)';
+        c.shadowBlur = options.isAlly ? 6 : 10;
+
+        // Hoverboard flotante en 2015
+        if (options.hoverboard) {
+          const hbY = 26 + Math.sin(time * 8) * 2;
+          c.fillStyle = '#ff2e93';
+          cRound(c, -26, hbY, 52, 7, 3); c.fill();
+          c.fillStyle = '#00f0ff';
+          c.fillRect(-20, hbY + 5, 12, 3);
+          c.fillRect(8, hbY + 5, 12, 3);
+        }
+
+        // Cola articulada
+        c.save();
+        c.strokeStyle = isMarty ? '#64748b' : '#ea580c';
+        c.lineWidth = 7;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(-10, 10 + breathe * 0.3);
+        c.bezierCurveTo(-24, 6 + tailWave * 0.3, -28, -10 + tailWave * 0.7, -20, -20 + tailWave);
+        c.stroke();
+        c.strokeStyle = isMarty ? '#334155' : '#9a3412';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.moveTo(-21, -2 + tailWave * 0.4); c.lineTo(-17, -4 + tailWave * 0.4);
+        c.moveTo(-23, -12 + tailWave * 0.7); c.lineTo(-19, -13 + tailWave * 0.7);
+        c.stroke();
+        c.restore();
+
+        // Piernas y calzado
+        const shoeColor = wIdx === 2 ? '#e2e8f0' : (wIdx === 3 ? '#78350f' : (isMarty ? '#dc2626' : '#334155'));
+        const pantsColor = wIdx === 2 ? '#1e293b' : (wIdx === 3 ? '#451a03' : (isMarty ? '#1d4ed8' : '#475569'));
+        c.fillStyle = pantsColor;
+        c.fillRect(-10 + legSwing, 14, 8, 9);
+        c.fillRect(2 - legSwing, 14, 8, 9);
+        c.fillStyle = shoeColor;
+        cRound(c, -11 + legSwing, 20, 11, 6, 2); c.fill();
+        cRound(c, 1 - legSwing, 20, 11, 6, 2); c.fill();
+        if (wIdx === 2) {
+          c.fillStyle = '#00f0ff';
+          c.fillRect(-10 + legSwing, 24, 9, 2);
+          c.fillRect(2 - legSwing, 24, 9, 2);
+        } else if (wIdx === 3) {
+          c.fillStyle = '#ffe169';
+          c.beginPath(); c.arc(-12 + legSwing, 23, 2, 0, Math.PI * 2); c.fill();
+        }
+
+        // Torso y outfit por época
+        if (isMarty) {
+          if (wIdx === 0) {
+            c.fillStyle = '#2563eb'; cRound(c, -15, ty, 30, 22, 6); c.fill();
+            c.fillStyle = '#e11d48'; cRound(c, -12, ty - 1, 24, 21, 5); c.fill();
+            c.strokeStyle = '#9f1239'; c.lineWidth = 1.5;
+            c.beginPath(); c.moveTo(-11, ty + 6); c.lineTo(11, ty + 6); c.moveTo(-11, ty + 12); c.lineTo(11, ty + 12); c.stroke();
+            c.fillStyle = '#f8fafc'; c.fillRect(-4, ty, 8, 20);
+            c.fillStyle = '#3b82f6'; c.fillRect(-1, ty, 2, 20);
+          } else if (wIdx === 1) {
+            c.fillStyle = '#fef3c7'; cRound(c, -15, ty, 30, 22, 6); c.fill();
+            c.fillStyle = '#881337'; cRound(c, -11, ty, 22, 22, 4); c.fill();
+            c.fillStyle = '#f8fafc'; c.fillRect(-3, ty, 6, 20);
+            c.fillStyle = '#ef4444'; c.beginPath(); c.moveTo(-6, ty); c.lineTo(6, ty); c.lineTo(0, ty + 7); c.fill();
+          } else if (wIdx === 2) {
+            c.fillStyle = '#334155'; cRound(c, -15, ty, 30, 22, 6); c.fill();
+            c.fillStyle = '#ef4444'; cRound(c, -12, ty, 24, 20, 4); c.fill();
+            c.fillStyle = '#00f0ff'; c.fillRect(-12, ty + 14, 24, 2); c.fillRect(-3, ty + 4, 6, 6);
+          } else if (wIdx === 3) {
+            c.fillStyle = '#b45309';
+            c.beginPath(); c.moveTo(0, ty - 2); c.lineTo(-17, ty + 18); c.lineTo(17, ty + 18); c.closePath(); c.fill();
+            c.strokeStyle = '#fde68a'; c.lineWidth = 2;
+            c.beginPath(); c.moveTo(-12, ty + 12); c.lineTo(12, ty + 12); c.stroke();
+            c.fillStyle = '#dc2626'; c.fillRect(-7, ty - 1, 14, 5);
+          } else {
+            c.fillStyle = '#0f172a'; cRound(c, -15, ty, 30, 22, 6); c.fill();
+            c.strokeStyle = '#ff2e93'; c.lineWidth = 2; c.strokeRect(-10, ty + 2, 20, 18);
+          }
+        } else {
+          if (wIdx === 0) {
+            c.fillStyle = '#f8fafc'; cRound(c, -15, ty - 1, 30, 26, 6); c.fill();
+            c.strokeStyle = '#cbd5e1'; c.lineWidth = 1.5; c.strokeRect(-14, ty, 28, 24);
+            c.fillStyle = '#1e293b'; c.fillRect(-3, ty, 6, 14);
+            c.fillStyle = '#ef4444'; c.fillRect(-1.5, ty + 2, 3, 12);
+            c.fillStyle = '#facc15';
+            c.beginPath(); c.arc(-14, ty + 14, 4, 0, Math.PI * 2); c.arc(14, ty + 14, 4, 0, Math.PI * 2); c.fill();
+          } else if (wIdx === 1) {
+            c.fillStyle = '#78716c'; cRound(c, -15, ty, 30, 23, 6); c.fill();
+            c.fillStyle = '#fef3c7'; c.fillRect(-5, ty, 10, 18);
+            c.fillStyle = '#b91c1c'; c.fillRect(-5, ty + 2, 10, 4);
+          } else if (wIdx === 2) {
+            c.fillStyle = '#facc15'; cRound(c, -15, ty, 30, 24, 6); c.fill();
+            c.fillStyle = '#cbd5e1'; c.fillRect(-12, ty + 6, 24, 4);
+            c.fillStyle = '#ef4444'; c.fillRect(-4, ty + 12, 8, 8);
+          } else if (wIdx === 3) {
+            c.fillStyle = '#451a03'; cRound(c, -15, ty, 30, 25, 5); c.fill();
+            c.fillStyle = '#ffe169';
+            c.beginPath(); c.arc(-4, ty + 8, 2, 0, Math.PI * 2); c.arc(4, ty + 8, 2, 0, Math.PI * 2); c.fill();
+          } else {
+            c.fillStyle = '#0f172a'; cRound(c, -15, ty, 30, 25, 6); c.fill();
+            c.fillStyle = '#00f0ff'; c.fillRect(-10, ty + 5, 20, 2);
+          }
+        }
+
+        // Pelo blanco alborotado de Doc Brown
+        if (!isMarty) {
+          c.fillStyle = '#f8fafc';
+          const hairTufts = [
+            [-18, hy - 4, 8], [-15, hy - 14, 7], [-6, hy - 20, 7],
+            [6, hy - 20, 7], [15, hy - 14, 7], [18, hy - 4, 8]
+          ];
+          hairTufts.forEach(([hx, hy2, hr]) => {
+            c.beginPath(); c.arc(hx, hy2, hr, 0, Math.PI * 2); c.fill();
+          });
+        }
+
+        // Orejas triangulares con interior rosado
+        const furMain = isMarty ? '#94a3b8' : '#f97316';
+        const furLight = isMarty ? '#e2e8f0' : '#ffedd5';
+        const furStripe = isMarty ? '#475569' : '#c2410c';
+
+        c.fillStyle = furMain;
+        c.beginPath(); c.moveTo(-12, hy - 8); c.lineTo(-17, hy - 25); c.lineTo(-3, hy - 15); c.closePath(); c.fill();
+        c.beginPath(); c.moveTo(12, hy - 8); c.lineTo(17, hy - 25); c.lineTo(3, hy - 15); c.closePath(); c.fill();
+        c.fillStyle = '#fda4af';
+        c.beginPath(); c.moveTo(-10, hy - 10); c.lineTo(-14, hy - 21); c.lineTo(-5, hy - 15); c.closePath(); c.fill();
+        c.beginPath(); c.moveTo(10, hy - 10); c.lineTo(14, hy - 21); c.lineTo(5, hy - 15); c.closePath(); c.fill();
+
+        // Cabeza redondeada con mejillas
+        c.fillStyle = furMain;
+        c.beginPath(); c.ellipse(0, hy, 16, 14, 0, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(-11, hy + 4, 7, 0, Math.PI * 2); c.arc(11, hy + 4, 7, 0, Math.PI * 2); c.fill();
+
+        // Rayas atigradas
+        c.strokeStyle = furStripe;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(0, hy - 12); c.lineTo(0, hy - 7);
+        c.moveTo(-5, hy - 11); c.lineTo(-3, hy - 7);
+        c.moveTo(5, hy - 11); c.lineTo(3, hy - 7);
+        c.stroke();
+
+        // Hocico y nariz rosada
+        c.fillStyle = furLight;
+        c.beginPath(); c.ellipse(0, hy + 6, 9, 6.5, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#fb7185';
+        c.beginPath(); c.moveTo(-3, hy + 3); c.lineTo(3, hy + 3); c.lineTo(0, hy + 6.5); c.closePath(); c.fill();
+        c.strokeStyle = '#334155'; c.lineWidth = 1.4;
+        c.beginPath();
+        c.moveTo(0, hy + 6.5); c.quadraticCurveTo(-3, hy + 9.5, -5, hy + 8);
+        c.moveTo(0, hy + 6.5); c.quadraticCurveTo(3, hy + 9.5, 5, hy + 8);
+        c.stroke();
+
+        // Bigotes
+        c.strokeStyle = isMarty ? '#f8fafc' : '#fff7ed';
+        c.lineWidth = 1.2;
+        c.beginPath();
+        c.moveTo(-8, hy + 4); c.quadraticCurveTo(-18, hy + 2, -23, hy + 4);
+        c.moveTo(-8, hy + 6); c.quadraticCurveTo(-18, hy + 7, -22, hy + 10);
+        c.moveTo(8, hy + 4); c.quadraticCurveTo(18, hy + 2, 23, hy + 4);
+        c.moveTo(8, hy + 6); c.quadraticCurveTo(18, hy + 7, 22, hy + 10);
+        c.stroke();
+
+        // Ojos expresivos con iris degradado y parpadeo
+        c.shadowBlur = 0;
+        if (blink) {
+          c.strokeStyle = '#0f172a'; c.lineWidth = 2.2;
+          c.beginPath();
+          c.moveTo(-9.5, hy - 2); c.quadraticCurveTo(-6, hy, -2.5, hy - 2);
+          c.moveTo(2.5, hy - 2); c.quadraticCurveTo(6, hy, 9.5, hy - 2);
+          c.stroke();
+        } else {
+          c.fillStyle = '#fff';
+          c.beginPath(); c.ellipse(-6, hy - 2, 4.5, 5.1, 0, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.ellipse(6, hy - 2, 4.5, 5.1, 0, 0, Math.PI * 2); c.fill();
+          const igL = c.createRadialGradient(-5.5, hy - 2, 0.5, -5.5, hy - 2, 3.6);
+          if (isMarty) { igL.addColorStop(0, '#86efac'); igL.addColorStop(1, '#15803d'); }
+          else { igL.addColorStop(0, '#bae6fd'); igL.addColorStop(1, '#0369a1'); }
+          c.fillStyle = igL;
+          c.beginPath(); c.ellipse(-5.5, hy - 2, 3.0, 3.6, 0, 0, Math.PI * 2); c.fill();
+          const igR = c.createRadialGradient(6.5, hy - 2, 0.5, 6.5, hy - 2, 3.6);
+          if (isMarty) { igR.addColorStop(0, '#86efac'); igR.addColorStop(1, '#15803d'); }
+          else { igR.addColorStop(0, '#bae6fd'); igR.addColorStop(1, '#0369a1'); }
+          c.fillStyle = igR;
+          c.beginPath(); c.ellipse(6.5, hy - 2, 3.0, 3.6, 0, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#0f172a';
+          c.beginPath(); c.ellipse(-5.5, hy - 2, 1.15, 2.5, 0, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.ellipse(6.5, hy - 2, 1.15, 2.5, 0, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#fff';
+          c.beginPath(); c.arc(-4.3, hy - 3.8, 1.25, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(7.7, hy - 3.8, 1.25, 0, Math.PI * 2); c.fill();
+        }
+
+        // Cejas pobladas de Doc
+        if (!isMarty) {
+          c.fillStyle = '#fff';
+          c.fillRect(-10, hy - 9, 8, 3);
+          c.fillRect(2, hy - 9, 8, 3);
+        }
+
+        // Accesorios de cabeza por época
+        if (wIdx === 1 && isMarty) {
+          c.fillStyle = '#475569';
+          c.beginPath(); c.ellipse(3, hy - 14, 10, 5, -0.25, 0, Math.PI * 2); c.fill();
+        } else if (wIdx === 2) {
+          if (isMarty) {
+            c.fillStyle = '#ff2e93'; cRound(c, -13, hy - 18, 26, 7, 3); c.fill();
+            c.fillStyle = '#00f0ff'; c.fillRect(3, hy - 13, 16, 3);
+          } else {
+            c.fillStyle = '#e2e8f0'; cRound(c, -12, hy - 5, 24, 7, 3); c.fill();
+            c.fillStyle = '#00f0ff'; c.fillRect(-9, hy - 3, 18, 2);
+          }
+        } else if (wIdx === 3) {
+          c.fillStyle = isMarty ? '#78350f' : '#292524';
+          c.beginPath(); c.ellipse(0, hy - 13, 21, 4.5, 0, 0, Math.PI * 2); c.fill();
+          cRound(c, -11, hy - 25, 22, 13, 3); c.fill();
+          c.fillStyle = isMarty ? '#fde68a' : '#b45309';
+          c.fillRect(-11, hy - 16, 22, 3);
+        } else if (wIdx === 4 && isMarty) {
+          c.fillStyle = '#1e293b'; c.fillRect(-11, hy - 6, 22, 6);
+          c.fillStyle = '#ff2e93'; c.fillRect(-9, hy - 4, 7, 2); c.fillRect(2, hy - 4, 7, 2);
+        }
+
+        c.restore();
+      }
+
+      // Jefe Final: Biff Tannen
+      function drawDetailedBoss(b) {
+        ctx.save();
+        ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
+        if (b.hurt > 0 && Math.floor(levelTime * 20) % 2 === 0) ctx.globalAlpha = 0.5;
+        if (b.telegraph > 0 || b.phase === 3) {
+          ctx.shadowColor = b.phase === 3 ? '#ff2e93' : '#ffe169';
+          ctx.shadowBlur = b.phase === 3 ? 28 : 16;
+        }
+
+        // Cola gruesa
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(26, 20);
+        ctx.quadraticCurveTo(48, 8 + Math.sin(levelTime * 6) * 8, 42, -16);
+        ctx.stroke();
+
+        // Cuerpo
+        ctx.fillStyle = b.phase === 3 ? '#7f1d1d' : '#1e293b';
+        cRound(ctx, -38, -14, 76, 62, 14); ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.ellipse(0, 14, 18, 22, 0, 0, Math.PI * 2); ctx.fill();
+
+        if (b.phase >= 2) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.beginPath(); ctx.arc(-36, -6, 14, 0, Math.PI * 2); ctx.arc(36, -6, 14, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffe169';
+          ctx.fillRect(-40, -10, 8, 4); ctx.fillRect(32, -10, 8, 4);
+        }
+
+        // Cabeza
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.ellipse(0, -34, 28, 24, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(-13, -40, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-22, -48); ctx.lineTo(-28, -68); ctx.lineTo(-8, -54); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(22, -48); ctx.lineTo(28, -68); ctx.lineTo(8, -54); ctx.fill();
+
+        if (b.phase >= 2) {
+          ctx.fillStyle = '#64748b';
+          cRound(ctx, -28, -60, 56, 18, 6); ctx.fill();
+          ctx.fillStyle = '#ff2e93';
+          ctx.fillRect(-20, -48, 40, 4);
+        }
+
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.ellipse(-10, -35, 6, 5, 0.25, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(10, -35, 6, 5, -0.25, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(-10, -35, 2.5, 0, Math.PI * 2); ctx.arc(10, -35, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(-18, -42); ctx.lineTo(-3, -38); ctx.moveTo(18, -42); ctx.lineTo(3, -38); ctx.stroke();
+
+        ctx.fillStyle = '#fda4af';
+        ctx.beginPath(); ctx.moveTo(-5, -28); ctx.lineTo(5, -28); ctx.lineTo(0, -23); ctx.fill();
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(-12, -20); ctx.quadraticCurveTo(0, -16, 12, -20); ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.moveTo(6, -19); ctx.lineTo(9, -11); ctx.lineTo(12, -19); ctx.fill();
+
+        ctx.restore();
+      }
+
+      function renderPreviews() {
+        pMartyCtx.clearRect(0, 0, pMartyCanvas.width, pMartyCanvas.height);
+        pMartyCtx.save();
+        pMartyCtx.translate(64, 72);
+        pMartyCtx.scale(1.45, 1.45);
+        drawDetailedCat(pMartyCtx, 'marty', worldIdx, globalTime, globalTime * 4, 1, { hoverboard: worldIdx === 2, walking: false });
+        pMartyCtx.restore();
+
+        pDocCtx.clearRect(0, 0, pDocCanvas.width, pDocCanvas.height);
+        pDocCtx.save();
+        pDocCtx.translate(64, 72);
+        pDocCtx.scale(1.45, 1.45);
+        drawDetailedCat(pDocCtx, 'doc', worldIdx, globalTime, globalTime * 4, 1, { hoverboard: worldIdx === 2, walking: false });
+        pDocCtx.restore();
+      }
+
+      function drawEnemy(e) {
+        ctx.save();
+        ctx.translate(e.x + e.w / 2, e.y + e.h / 2);
+        if (e.vx > 0) ctx.scale(-1, 1);
+
+        if (e.type === 'robodog') {
+          ctx.fillStyle = '#475569'; cRound(ctx, -20, -10, 40, 22, 6); ctx.fill();
+          ctx.fillStyle = '#94a3b8'; cRound(ctx, -24, -18, 18, 14, 4); ctx.fill();
+          ctx.fillStyle = '#ef4444'; ctx.fillRect(-20, -13, 6, 4);
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(-16, 12, 6, 8); ctx.fillRect(10, 12, 6, 8);
+        } else if (e.type === 'bully') {
+          ctx.fillStyle = '#1e293b'; cRound(ctx, -15, -4, 30, 24, 6); ctx.fill();
+          ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.arc(0, -12, 13, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.ellipse(-2, -23, 12, 5, 0.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.fillRect(-7, -14, 4, 4); ctx.fillRect(3, -14, 4, 4);
+        } else if (e.type === 'drone') {
+          ctx.fillStyle = '#0ea5e9'; ctx.beginPath(); ctx.ellipse(0, 0, 22, 14, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ff2e93'; ctx.beginPath(); ctx.arc(-6, 0, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#00f0ff'; ctx.fillRect(-14, 14, 28, 3);
+        } else if (e.type === 'outlaw') {
+          ctx.fillStyle = '#78350f'; cRound(ctx, -15, -4, 30, 24, 6); ctx.fill();
+          ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.arc(0, -12, 13, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#292524'; ctx.fillRect(-18, -22, 36, 4); ctx.fillRect(-10, -32, 20, 10);
+          ctx.fillStyle = '#dc2626'; ctx.fillRect(-11, -6, 22, 5);
+        } else {
+          ctx.fillStyle = '#312e81'; cRound(ctx, -16, -6, 32, 26, 6); ctx.fill();
+          ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(0, -14, 13, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ff2e93'; ctx.fillRect(-12, -16, 18, 5);
+        }
+        ctx.restore();
+      }
+
+      function drawGoal(g) {
+        ctx.save();
+        ctx.translate(g.x, g.y);
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(6, 22, 130, 26);
+        ctx.fillStyle = '#64748b'; ctx.fillRect(26, 6, 76, 18);
+        ctx.fillStyle = '#0ea5e9'; ctx.fillRect(36, 10, 56, 12);
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(32, 50, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(108, 50, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#00f0ff';
+        ctx.beginPath(); ctx.arc(32, 50, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(108, 50, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe169'; ctx.font = 'bold 11px monospace'; ctx.fillText('OUTATIME', 40, -6);
+        ctx.restore();
+      }
+
+      function hurtPlayer() {
+        if (player.invuln > 0) return;
+        lives -= 1;
+        player.invuln = 1.35;
+        player.vy = -420;
+        shakeTimer = 0.25;
+        AudioSys.hurt();
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#ff4d6d', 14, 180);
+        updateHUD();
+        if (lives <= 0) {
+          mode = 'gameover';
+          showDialog('¡GAME OVER! Elegí un mundo para reintentar.', 8);
+          menuOverlay.style.display = 'flex';
+        }
+      }
+
+      function update(dt) {
+        globalTime += dt;
+        levelTime += dt;
+        if (dialogTimer > 0) { dialogTimer -= dt; if (dialogTimer <= 0) dialogEl.style.display = 'none'; }
+        if (flash > 0) flash = Math.max(0, flash - dt * 2.2);
+        if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+
+        // Clima siempre vivo (incluso en el menú)
+        for (const d of weatherDrops) {
+          d.y += d.v * dt;
+          if (curCfg.weather === 'rain_light' || curCfg.weather === 'storm') d.x -= 65 * dt;
+          else if (curCfg.weather === 'desert_wind') { d.x -= 200 * dt; d.y += 20 * dt; }
+          else if (curCfg.weather === 'embers') { d.y -= d.v * 1.45 * dt; d.x += Math.sin(levelTime * 3 + d.s * 5) * 35 * dt; }
+          if (d.y > viewH + 10) { d.y = -10; d.x = Math.random() * viewW; }
+          if (d.y < -20) { d.y = viewH + 10; d.x = Math.random() * viewW; }
+          if (d.x < -20) d.x = viewW + 20;
+        }
+
+        if (mode === 'menu') {
+          cameraX += 42 * dt;
+          renderPreviews();
+          return;
+        }
+        if (mode !== 'play') return;
+
+        if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+        if (boostTimer > 0) boostTimer = Math.max(0, boostTimer - dt);
+        if (timeFreezeTimer > 0) timeFreezeTimer = Math.max(0, timeFreezeTimer - dt);
+        if (allyCooldown > 0) { allyCooldown = Math.max(0, allyCooldown - dt); updateAllyButton(); }
+        if (allyBubble.timer > 0) allyBubble.timer = Math.max(0, allyBubble.timer - dt);
+
+        // Movimiento de plataformas móviles y caída de colapsables
+        for (const p of platforms) {
+          if (p.moving) p.x = p.baseX + Math.sin(levelTime * p.speed + p.phase) * p.range;
+          if (p.ptype === 'crumble' && p.crumbleT > 0 && !p.fallen) {
+            p.crumbleT += dt;
+            if (p.crumbleT > 0.65) p.fallen = true;
+          }
+        }
+
+        // Física y movimiento del jugador
+        const baseSpeed = selectedChar === 'marty' ? 315 : 275;
+        const moveSpeed = baseSpeed * (boostTimer > 0 ? 1.42 : 1) * (player.hoverboard ? 1.12 : 1);
+        const wind = curCfg.wind || 0;
+
+        if (input.left) { player.vx = -moveSpeed + wind; player.facing = -1; }
+        else if (input.right) { player.vx = moveSpeed + wind; player.facing = 1; }
+        else { player.vx = wind * 0.45; }
+
+        if (Math.abs(player.vx) > 25) player.anim += dt * 10;
+
+        // Salto / Doble salto (Marty)
+        if (input.jumpPressed) {
+          if (player.onGround || player.jumpsLeft > 0) {
+            const jForce = (boostTimer > 0 ? 690 : (player.hoverboard ? 640 : 615));
+            player.vy = -jForce;
+            if (!player.onGround) AudioSys.doubleJump(); else AudioSys.jump();
+            player.onGround = false;
+            player.jumpsLeft = Math.max(0, player.jumpsLeft - 1);
+          }
+          input.jumpPressed = false;
+        }
+
+        // Gravedad (Doc planea si mantiene salto al caer)
+        let grav = GRAVITY;
+        if (selectedChar === 'doc' && input.jump && player.vy > 0) grav *= 0.42;
+        if (boostTimer > 0 && player.vy > 0) grav *= 0.65;
+
+        prevBottom = player.y + player.h;
+        player.vy += grav * dt;
+        player.x += player.vx * dt;
+        player.y += player.vy * dt;
+
+        // Límites laterales
+        if (player.x < 0) player.x = 0;
+        if (boss && player.x > viewW - player.w) player.x = viewW - player.w;
+
+        // Colisión con plataformas
+        player.onGround = false;
+        for (const p of platforms) {
+          if (p.fallen) continue;
+          if (player.vy >= 0 &&
+              player.x + player.w > p.x + 2 &&
+              player.x < p.x + p.w - 2 &&
+              prevBottom <= p.y + 18 &&
+              player.y + player.h >= p.y) {
+            player.y = p.y - player.h;
+            player.vy = 0;
+            player.onGround = true;
+            player.jumpsLeft = selectedChar === 'marty' ? 2 : 1;
+
+            if (p.ptype === 'bouncy') {
+              player.vy = -760;
+              player.onGround = false;
+              AudioSys.doubleJump();
+              spawnParticles(player.x + player.w / 2, p.y, '#ffe169', 10, 120);
+            } else if (p.ptype === 'boost') {
+              boostTimer = 2.6;
+              spawnParticles(player.x + player.w / 2, p.y, '#00f0ff', 10, 140);
+            } else if (p.ptype === 'crumble' && p.crumbleT === 0) {
+              p.crumbleT = 0.01;
+            }
+          }
+        }
+
+        // Reacción de compañeros
+        for (const a of allies) {
+          if (a.wave > 0) a.wave = Math.max(0, a.wave - dt);
+          if (Math.abs(player.x - a.x) < 115 && !a.greeted) {
+            a.greeted = true;
+            a.wave = 2.0;
+            const lines = ALLY_LINES[selectedChar][worldIdx] || ALLY_LINES[selectedChar][0];
+            allyBubble = { text: lines[a.lineIdx % lines.length], timer: 3.2, x: a.x, y: a.y - 44 };
+            AudioSys.ally();
+          }
+        }
+
+        // Apoyo periódico del compañero contra Biff
+        if (boss && allies.length > 0) {
+          allySupportTimer -= dt;
+          if (allySupportTimer <= 0) {
+            allySupportTimer = 11.5;
+            const ally = allies[0];
+            ally.wave = 1.5;
+            const kind = lives < 3 ? 'heart' : 'boost';
+            pickups.push({ x: ally.x + 26, y: ally.y - 30, vx: 130, vy: -300, kind, w: 22, h: 22 });
+            allyBubble = { text: kind === 'heart' ? '¡TE LANZO UN BOTIQUÍN!' : '¡TOMÁ UN IMPULSO!', timer: 2.2, x: ally.x, y: ally.y - 44 };
+            AudioSys.ally();
+          }
+        }
+
+        for (let i = pickups.length - 1; i >= 0; i--) {
+          const pk = pickups[i];
+          pk.vy += 650 * dt; pk.x += pk.vx * dt; pk.y += pk.vy * dt;
+          const gY = viewH - Math.max(96, Math.min(132, viewH * 0.19));
+          if (pk.y > gY - pk.h) { pk.y = gY - pk.h; pk.vy = -120; pk.vx *= 0.8; }
+          if (overlap(player, pk)) {
+            if (pk.kind === 'heart') { lives = Math.min(3, lives + 1); showDialog('❤️ ¡+1 VIDA DEL COMPAÑERO!', 1.8); }
+            else { boostTimer = 3.5; showDialog('⚡ ¡IMPULSO DEL COMPAÑERO!', 1.8); }
+            AudioSys.coin();
+            spawnParticles(pk.x + 11, pk.y + 11, pk.kind === 'heart' ? '#ff4d6d' : '#00f0ff', 14, 150);
+            updateHUD();
+            pickups.splice(i, 1);
+          }
+        }
+
+        if (player.y > viewH + 120) {
+          hurtPlayer();
+          if (lives > 0) { player.x = respawn.x; player.y = respawn.y; player.vx = 0; player.vy = 0; }
+        }
+
+        for (const cp of checkpoints) {
+          if (!cp.active && overlap(player, cp)) {
+            cp.active = true; respawn = { x: cp.x, y: cp.y };
+            AudioSys.checkpoint();
+            showDialog('⏰ ¡CHECKPOINT GUARDADO!', 2.0);
+            spawnParticles(cp.x + 18, cp.y + 18, '#ffd447', 14, 150);
+          }
+        }
+
+        for (const c of coins) {
+          if (!c.got && Math.hypot(player.x + 19 - c.x, player.y + 26 - c.y) < 30) {
+            c.got = true; coinsTotal += 1; score += 100;
+            AudioSys.coin();
+            spawnParticles(c.x, c.y, '#ffd447', 7, 90);
+            updateHUD();
+          }
+        }
+
+        for (const e of enemies) {
+          if (!e.alive) continue;
+          const eMul = timeFreezeTimer > 0 ? 0.25 : 1;
+          e.x += e.vx * dt * eMul;
+          if (e.x < e.minX || e.x > e.maxX) e.vx *= -1;
+          if (e.type === 'drone') e.y = e.baseY + Math.sin(levelTime * 3.5 * eMul + e.phase) * 18;
+          if (overlap(player, e)) {
+            if (player.vy > 0 && prevBottom <= e.y + 20) {
+              e.alive = false; player.vy = -520; coinsTotal += 3; score += 300;
+              AudioSys.bossHit();
+              spawnParticles(e.x + e.w / 2, e.y + e.h / 2, '#00f0ff', 14, 160);
+              updateHUD();
+            } else hurtPlayer();
+          }
+        }
+
+        for (const h of hazards) {
+          if (h.htype === 'lightning' || h.htype === 'laser') {
+            h.timer += dt;
+            const cyc = h.timer % 2.8;
+            h.warn = (cyc > 1.1 && cyc <= 1.75);
+            h.active = (cyc > 1.75);
+            if (h.active && overlap(player, h)) hurtPlayer();
+          } else if (overlap(player, h)) hurtPlayer();
+        }
+
+        // Jefe Final Biff Tannen
+        if (boss) {
+          if (boss.hurt > 0) boss.hurt = Math.max(0, boss.hurt - dt);
+          boss.phase = boss.hp <= 5 ? 3 : (boss.hp <= 10 ? 2 : 1);
+          const gY = viewH - Math.max(96, Math.min(132, viewH * 0.19));
+
+          boss.timer -= dt;
+          if (boss.telegraph > 0) {
+            boss.telegraph -= dt;
+            if (boss.telegraph <= 0) {
+              if (boss.nextAttack === 'charge') {
+                boss.facing = player.x < boss.x ? -1 : 1;
+                boss.vx = boss.facing * (boss.phase === 3 ? 420 : (boss.phase === 2 ? 350 : 280));
+              } else if (boss.nextAttack === 'wrench') {
+                const dirB = player.x < boss.x ? -1 : 1;
+                projectiles.push({ x: boss.x + boss.w / 2, y: boss.y + 34, vx: dirB * 360, vy: -80, r: 10, rot: 0 });
+                if (boss.phase >= 2) projectiles.push({ x: boss.x + boss.w / 2, y: boss.y + 34, vx: dirB * 270, vy: -220, r: 10, rot: 0 });
+              } else if (boss.nextAttack === 'slam') {
+                boss.vy = -560; boss.onGround = false;
+              }
+            }
+          } else if (boss.timer <= 0) {
+            const roll = Math.random();
+            boss.nextAttack = roll < 0.42 ? 'charge' : (roll < 0.78 ? 'wrench' : 'slam');
+            boss.telegraph = boss.phase === 3 ? 0.55 : 0.75;
+            boss.timer = boss.phase === 3 ? 1.55 : (boss.phase === 2 ? 2.0 : 2.5);
+            boss.vx = 0;
+          }
+
+          boss.vy += GRAVITY * dt;
+          boss.x += boss.vx * dt; boss.y += boss.vy * dt;
+          if (boss.x < 16) { boss.x = 16; boss.vx *= -0.5; }
+          if (boss.x > viewW - boss.w - 16) { boss.x = viewW - boss.w - 16; boss.vx *= -0.5; }
+          if (boss.y >= gY - boss.h) {
+            if (!boss.onGround && boss.nextAttack === 'slam') {
+              shakeTimer = 0.25;
+              shockwaves.push({ x: boss.x + boss.w / 2, y: gY - 12, vx: -290, w: 28, h: 16 });
+              shockwaves.push({ x: boss.x + boss.w / 2, y: gY - 12, vx: 290, w: 28, h: 16 });
+              spawnParticles(boss.x + boss.w / 2, gY, '#ffae00', 18, 220);
+            }
+            boss.y = gY - boss.h; boss.vy = 0; boss.onGround = true;
+          }
+
+          if (overlap(player, boss)) {
+            if (player.vy > 0 && prevBottom <= boss.y + 30 && boss.hurt <= 0) {
+              boss.hp -= 1; boss.hurt = 0.55; player.vy = -640; flash = 0.35; score += 500;
+              AudioSys.bossHit();
+              spawnParticles(boss.x + boss.w / 2, boss.y + 10, '#ffe169', 16, 200);
+              updateBossHUD(); updateHUD();
+              if (boss.hp <= 0) {
+                boss = null; mode = 'win'; bossBar.style.display = 'none';
+                AudioSys.win();
+                showDialog('🎉 ¡VENCISTE A BIFF TANNEN! ¡EL FUTURO ESTÁ A SALVO!', 10);
+                menuOverlay.style.display = 'flex';
+              }
+            } else if (boss.hurt <= 0) hurtPlayer();
+          }
+        }
+
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const pr = projectiles[i];
+          pr.vy += 420 * dt; pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.rot += 10 * dt;
+          if (Math.hypot(player.x + 19 - pr.x, player.y + 26 - pr.y) < pr.r + 18) {
+            hurtPlayer(); projectiles.splice(i, 1); continue;
+          }
+          if (pr.x < -50 || pr.x > viewW + 50 || pr.y > viewH + 50) projectiles.splice(i, 1);
+        }
+
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.x += sw.vx * dt;
+          if (overlap(player, sw)) { hurtPlayer(); shockwaves.splice(i, 1); continue; }
+          if (sw.x < -60 || sw.x > viewW + 60) shockwaves.splice(i, 1);
+        }
+
+        if (goal && overlap(player, goal)) {
+          AudioSys.win(); flash = 0.6; score += 1000;
+          if (levelIdx === 0) buildLevel(worldIdx, 1);
+          else if (worldIdx < 4) buildLevel(worldIdx + 1, 0);
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.vy += 420 * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        if (!boss) {
+          const targetCam = Math.max(0, Math.min(levelLength - viewW + 300, player.x - viewW * 0.32));
+          cameraX += (targetCam - cameraX) * Math.min(1, dt * 7);
+          progressFill.style.width = `${Math.max(0, Math.min(100, (player.x / (levelLength - 220)) * 100))}%`;
+        } else cameraX = 0;
+      }
+
+      function drawBackground() {
+        const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+        grad.addColorStop(0, curCfg.skyTop); grad.addColorStop(1, curCfg.skyBot);
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, viewW, viewH);
+
+        if (worldIdx === 2) {
+          ctx.fillStyle = 'rgba(255, 46, 147, 0.72)';
+          ctx.beginPath(); ctx.arc(viewW * 0.76, viewH * 0.25, 62, 0, Math.PI * 2); ctx.fill();
+        } else if (worldIdx === 3) {
+          ctx.fillStyle = 'rgba(255, 225, 105, 0.8)';
+          ctx.beginPath(); ctx.arc(viewW * 0.72, viewH * 0.22, 54, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.fillStyle = 'rgba(255, 250, 220, 0.85)';
+          ctx.beginPath(); ctx.arc(viewW * 0.8, viewH * 0.18, 34, 0, Math.PI * 2); ctx.fill();
+        }
+
+        const gY = viewH - Math.max(96, Math.min(132, viewH * 0.19));
+        ctx.fillStyle = 'rgba(10, 14, 34, 0.45)';
+        for (let i = 0; i < 14; i++) {
+          const bw = 90 + (i % 3) * 40, bh = 80 + ((i * 53) % 140);
+          const bx = ((i * 150) - cameraX * 0.2) % (viewW + 240);
+          ctx.fillRect(bx < -120 ? bx + viewW + 240 : bx, gY - bh, bw, bh);
+        }
+
+        ctx.save();
+        for (const d of weatherDrops) {
+          if (curCfg.weather === 'rain_light' || curCfg.weather === 'storm') {
+            ctx.strokeStyle = curCfg.weather === 'storm' ? 'rgba(170,220,255,0.65)' : 'rgba(170,220,255,0.35)';
+            ctx.lineWidth = curCfg.weather === 'storm' ? 2 : 1;
+            ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - 5, d.y + 15); ctx.stroke();
+          } else if (curCfg.weather === 'neon_petals') {
+            ctx.fillStyle = d.s > 1 ? '#00f0ff' : '#ff2e93';
+            ctx.globalAlpha = 0.6; ctx.fillRect(d.x, d.y, 4, 4);
+          } else if (curCfg.weather === 'desert_wind') {
+            ctx.fillStyle = 'rgba(255, 220, 150, 0.36)'; ctx.fillRect(d.x, d.y, 20, 2);
+          } else if (curCfg.weather === 'embers') {
+            ctx.fillStyle = d.s > 1 ? '#ffae00' : '#ff4500';
+            ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.arc(d.x, d.y, 2.5, 0, Math.PI * 2); ctx.fill();
+          } else if (curCfg.weather === 'smog') {
+            ctx.fillStyle = 'rgba(255, 46, 147, 0.14)'; ctx.beginPath(); ctx.arc(d.x, d.y, 20, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      function render() {
+        ctx.save();
+        if (shakeTimer > 0) ctx.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
+
+        drawBackground();
+        ctx.save();
+        ctx.translate(-cameraX, 0);
+
+        for (const p of platforms) {
+          if (p.fallen) continue;
+          ctx.save();
+          if (p.crumbleT > 0) ctx.translate((Math.random() - 0.5) * 4, 0);
+          if (p.ptype === 'bouncy') {
+            ctx.fillStyle = '#e11d48'; ctx.fillRect(p.x, p.y, p.w, p.h);
+            ctx.fillStyle = '#fff'; for (let sx = p.x; sx < p.x + p.w; sx += 24) ctx.fillRect(sx, p.y, 12, p.h);
+            ctx.fillStyle = '#ffe169'; ctx.fillRect(p.x, p.y, p.w, 4);
+          } else if (p.ptype === 'boost') {
+            ctx.fillStyle = '#0c1f4a'; ctx.fillRect(p.x, p.y, p.w, p.h);
+            ctx.fillStyle = '#00f0ff'; ctx.fillRect(p.x, p.y, p.w, 5);
+            ctx.font = 'bold 11px monospace'; ctx.fillText('>> >> >>', p.x + 18, p.y + 15);
+          } else if (p.ptype === 'crumble') {
+            ctx.fillStyle = p.crumbleT > 0 ? '#b91c1c' : '#78350f'; ctx.fillRect(p.x, p.y, p.w, p.h);
+            ctx.fillStyle = '#fde68a'; ctx.fillRect(p.x, p.y, p.w, 4);
+          } else if (p.ptype === 'glass') {
+            ctx.fillStyle = 'rgba(0, 240, 255, 0.25)'; ctx.fillRect(p.x, p.y, p.w, p.h);
+            ctx.strokeStyle = '#00f0ff'; ctx.lineWidth = 2; ctx.strokeRect(p.x, p.y, p.w, p.h);
+          } else {
+            ctx.fillStyle = p.moving ? '#475569' : curCfg.ground; ctx.fillRect(p.x, p.y, p.w, p.h);
+            ctx.fillStyle = curCfg.accent; ctx.fillRect(p.x, p.y, p.w, 5);
+          }
+          ctx.restore();
+        }
+
+        for (const cp of checkpoints) {
+          ctx.fillStyle = cp.active ? '#00f0ff' : '#94a3b8'; ctx.fillRect(cp.x + 14, cp.y, 8, cp.h);
+          ctx.fillStyle = cp.active ? '#ffe169' : '#e2e8f0';
+          ctx.beginPath(); ctx.arc(cp.x + 18, cp.y + 14, 14, 0, Math.PI * 2); ctx.fill();
+        }
+
+        for (const c of coins) {
+          if (c.got) continue;
+          ctx.fillStyle = '#ffe169';
+          ctx.beginPath(); ctx.arc(c.x, c.y + Math.sin(levelTime * 5 + c.x * 0.05) * 4, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.fillRect(c.x - 2, c.y - 4 + Math.sin(levelTime * 5 + c.x * 0.05) * 4, 4, 8);
+        }
+
+        for (const h of hazards) {
+          if (h.htype === 'spark') {
+            ctx.fillStyle = Math.floor(levelTime * 16) % 2 === 0 ? '#00f0ff' : '#ffe169';
+            ctx.fillRect(h.x, h.y + 6, h.w, h.h - 6);
+          } else if (h.htype === 'lightning') {
+            if (h.warn) { ctx.fillStyle = 'rgba(255, 255, 120, 0.25)'; ctx.fillRect(h.x, h.y, h.w, h.h); }
+            else if (h.active) { ctx.fillStyle = '#fef08a'; ctx.fillRect(h.x + 6, h.y, h.w - 12, h.h); }
+          } else if (h.htype === 'laser') {
+            if (h.warn) { ctx.fillStyle = 'rgba(255, 46, 147, 0.35)'; ctx.fillRect(h.x + 6, h.y, 4, h.h); }
+            else if (h.active) { ctx.fillStyle = '#ff2e93'; ctx.fillRect(h.x, h.y, h.w, h.h); }
+          } else if (h.htype === 'cactus') {
+            ctx.fillStyle = '#16a34a'; ctx.fillRect(h.x + 6, h.y, 10, h.h);
+            ctx.fillRect(h.x, h.y + 12, 6, 8); ctx.fillRect(h.x + 16, h.y + 16, 6, 8);
+          } else if (h.htype === 'barricade') {
+            ctx.fillStyle = '#334155'; ctx.fillRect(h.x, h.y + 8, h.w, h.h - 8);
+            ctx.fillStyle = '#f59e0b'; ctx.fillRect(h.x + 4, h.y + 12, h.w - 8, 5);
+          }
+        }
+
+        for (const e of enemies) if (e.alive) drawEnemy(e);
+        if (goal) drawGoal(goal);
+        if (boss) drawDetailedBoss(boss);
+
+        for (const pr of projectiles) {
+          ctx.save();
+          ctx.translate(pr.x, pr.y);
+          ctx.rotate(pr.rot);
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillRect(-10, -4, 20, 8);
+          ctx.fillStyle = '#ffe169';
+          ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
+        for (const a of allies) {
+          const aFacing = player.x >= a.x ? 1 : -1;
+          ctx.save();
+          ctx.translate(a.x, a.y + (a.wave > 0 ? Math.abs(Math.sin(levelTime * 10)) * -6 : 0));
+          drawDetailedCat(ctx, a.char, worldIdx, globalTime, levelTime * 3, aFacing, {
+            hoverboard: worldIdx === 2,
+            walking: false,
+            isAlly: true
+          });
+          ctx.restore();
+        }
+
+        for (const pk of pickups) {
+          ctx.save();
+          ctx.translate(pk.x + pk.w / 2, pk.y + pk.h / 2);
+          ctx.fillStyle = pk.kind === 'heart' ? '#ff2e93' : '#00f0ff';
+          ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(pk.kind === 'heart' ? '❤' : '⚡', 0, 4);
+          ctx.restore();
+        }
+
+        if (allyBubble.timer > 0 && allyBubble.text) {
+          ctx.save();
+          ctx.font = 'bold 11px sans-serif';
+          const tw = Math.min(250, ctx.measureText(allyBubble.text).width + 18);
+          const bx = allyBubble.x - tw / 2;
+          const by = allyBubble.y - 26;
+          ctx.fillStyle = 'rgba(10, 14, 34, 0.92)';
+          ctx.strokeStyle = '#ffe169';
+          ctx.lineWidth = 2;
+          cRound(ctx, bx, by, tw, 24, 8); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+          ctx.fillText(allyBubble.text.slice(0, 40), allyBubble.x, by + 16);
+          ctx.restore();
+        }
+
+        for (const sw of shockwaves) {
+          ctx.fillStyle = '#ffae00'; ctx.fillRect(sw.x - sw.w / 2, sw.y, sw.w, sw.h);
+        }
+
+        if (mode !== 'menu') {
+          ctx.save();
+          if (player.invuln > 0 && Math.floor(levelTime * 16) % 2 === 0) ctx.globalAlpha = 0.45;
+          ctx.translate(player.x + player.w / 2, player.y + player.h / 2);
+          drawDetailedCat(ctx, selectedChar, worldIdx, globalTime, player.anim, player.facing, {
+            hoverboard: player.hoverboard,
+            walking: Math.abs(player.vx) > 20
+          });
+          ctx.restore();
+        }
+
+        for (const pt of particles) {
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color; ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+        }
+        ctx.globalAlpha = 1;
+        ctx.restore();
+
+        if (flash > 0) {
+          ctx.fillStyle = `rgba(255,255,220,${flash})`;
+          ctx.fillRect(0, 0, viewW, viewH);
+        }
+        ctx.restore();
+      }
+
+      // Loop principal protegido con try/catch y deltaTime acotado
+      let lastTime = performance.now();
+      function loop(now) {
+        try {
+          const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+          lastTime = now;
+          update(dt);
+          render();
+        } catch (err) {
+          console.error('Error en loop:', err);
+        }
+        requestAnimationFrame(loop);
+      }
+
+      // Controles de teclado
+      window.addEventListener('keydown', (e) => {
+        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space'].includes(e.code)) e.preventDefault();
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = true;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = true;
+        if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
+          if (!input.jump) input.jumpPressed = true;
+          input.jump = true;
+        }
+        if (e.code === 'KeyE') triggerAllyPower();
+        if (e.code === 'KeyP' && (mode === 'play' || mode === 'paused')) {
+          mode = mode === 'play' ? 'paused' : 'play';
+          btnPause.textContent = mode === 'paused' ? '▶ SEGUIR' : '⏸ PAUSA';
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
+        if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') input.jump = false;
+      });
+
+      // Controles táctiles
+      function bindHold(el, key) {
+        const down = (e) => {
+          e.preventDefault();
+          AudioSys.unlock();
+          if (key === 'jump' && !input.jump) input.jumpPressed = true;
+          input[key] = true;
+        };
+        const up = (e) => {
+          e.preventDefault();
+          input[key] = false;
+        };
+        el.addEventListener('touchstart', down, { passive: false });
+        el.addEventListener('touchend', up, { passive: false });
+        el.addEventListener('mousedown', down);
+        el.addEventListener('mouseup', up);
+        el.addEventListener('mouseleave', up);
+      }
+      bindHold(tLeft, 'left');
+      bindHold(tRight, 'right');
+      bindHold(tJump, 'jump');
+      bindTap(tAlly, () => triggerAllyPower());
+
+      // Botones del menú y HUD
+      bindTap(pickMarty, () => {
+        selectedChar = 'marty';
+        pickMarty.classList.add('active');
+        pickDoc.classList.remove('active');
+        updateAllyButton();
+      });
+      bindTap(pickDoc, () => {
+        selectedChar = 'doc';
+        pickDoc.classList.add('active');
+        pickMarty.classList.remove('active');
+        updateAllyButton();
+      });
+
+      function startGame(wI, lI) {
+        AudioSys.unlock();
+        lives = 3; coinsTotal = 0; score = 0;
+        menuOverlay.style.display = 'none';
+        mode = 'play';
+        btnPause.textContent = '⏸ PAUSA';
+        buildLevel(wI, lI);
+      }
+
+      bindTap(btnPlay, () => startGame(0, 0));
+      document.querySelectorAll('.world-btn').forEach((btn) => {
+        bindTap(btn, () => startGame(parseInt(btn.dataset.w, 10), parseInt(btn.dataset.l, 10)));
+      });
+      bindTap(btnMute, () => {
+        const m = AudioSys.toggleMute();
+        btnMute.textContent = m ? '🔇 OFF' : '🔊 SFX';
+      });
+      bindTap(btnPause, () => {
+        if (mode === 'play') { mode = 'paused'; btnPause.textContent = '▶ SEGUIR'; }
+        else if (mode === 'paused') { mode = 'play'; btnPause.textContent = '⏸ PAUSA'; }
+      });
+      bindTap(btnMenu, () => {
+        mode = 'menu';
+        menuOverlay.style.display = 'flex';
+        bossBar.style.display = 'none';
+        progressWrap.style.display = 'none';
+      });
+
+      initWeather();
+      renderPreviews();
+      requestAnimationFrame(loop);
+    });
+  </script>
+</body>
+</html>
