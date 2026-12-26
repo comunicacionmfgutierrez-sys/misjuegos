@@ -22,7 +22,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 16px;
+      padding: 14px;
     }
     .topbar {
       width: 100%;
@@ -35,7 +35,7 @@
       flex-wrap: wrap;
     }
     .title {
-      font-size: 1.4rem;
+      font-size: 1.35rem;
       font-weight: 900;
       letter-spacing: 2px;
       color: var(--gold);
@@ -50,6 +50,9 @@
       cursor: pointer;
       font-weight: 700;
       font-size: 0.85rem;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
     }
     .btn:hover { background: #303055; }
     .btn-primary {
@@ -59,7 +62,6 @@
     }
     .btn-primary:hover { background: #ffd45e; }
 
-    /* Arena 16:9 estricta */
     .game-shell {
       width: 100%;
       max-width: 1024px;
@@ -81,7 +83,6 @@
       display: block;
     }
 
-    /* Ventana de diálogo fija debajo del escenario */
     .dialogue-box {
       display: flex;
       align-items: center;
@@ -101,33 +102,33 @@
       align-items: center;
       justify-content: center;
       font-weight: 900;
-      font-size: 1.2rem;
+      font-size: 1.1rem;
       overflow: hidden;
       flex-shrink: 0;
+      color: #111;
     }
     .dlg-avatar img { width: 100%; height: 100%; object-fit: cover; }
     .dlg-name { font-weight: 800; color: var(--gold); font-size: 0.9rem; margin-bottom: 2px; }
-    .dlg-text { font-size: 1rem; color: var(--text); }
+    .dlg-text { font-size: 0.98rem; color: var(--text); }
 
-    /* Overlays de Menú y Selección */
     .overlay {
       position: absolute;
       inset: 0;
-      background: rgba(10, 10, 20, 0.92);
+      background: rgba(10, 10, 20, 0.93);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 20px;
-      gap: 16px;
+      padding: 16px;
+      gap: 14px;
       z-index: 10;
     }
     .hidden { display: none !important; }
-    .towers { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .towers { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
     .roster-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
+      gap: 8px;
       width: 100%;
       max-width: 720px;
     }
@@ -135,7 +136,7 @@
       background: #1b1b32;
       border: 2px solid #35355e;
       border-radius: 8px;
-      padding: 8px;
+      padding: 6px;
       text-align: center;
       cursor: pointer;
       transition: transform 0.12s, border-color 0.12s;
@@ -153,17 +154,43 @@
       align-items: center;
       justify-content: center;
       font-weight: 900;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
       overflow: hidden;
+      color: #111;
     }
     .card-thumb img { width: 100%; height: 100%; object-fit: cover; }
-    .card-name { font-size: 0.82rem; font-weight: 800; color: var(--text); }
-    .card-sub { font-size: 0.7rem; color: var(--celeste); }
+    .card-name { font-size: 0.8rem; font-weight: 800; color: var(--text); }
+    .card-sub { font-size: 0.68rem; color: var(--celeste); }
+
+    .touch-controls {
+      width: 100%;
+      max-width: 1024px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pad-group { display: flex; gap: 6px; }
+    .pad-btn {
+      background: #202038;
+      color: #fff;
+      border: 1px solid #444477;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    .pad-btn:active { background: var(--gold); color: #111; }
 
     .controls-hint {
-      margin-top: 10px;
+      margin-top: 8px;
       color: var(--muted);
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       text-align: center;
     }
   </style>
@@ -172,6 +199,7 @@
   <div class="topbar">
     <div class="title">KOMBATE ARGENTO</div>
     <div style="display:flex; gap:8px;">
+      <a href="index.html" class="btn">ARCADE</a>
       <button id="btnMusic" class="btn">♪ MÚSICA: OFF</button>
       <button id="btnMenu" class="btn">MENÚ</button>
     </div>
@@ -181,9 +209,8 @@
     <div class="arena-wrap">
       <canvas id="gameCanvas" width="1280" height="720"></canvas>
 
-      <!-- Pantalla Inicial -->
       <div id="menuScreen" class="overlay">
-        <h1 style="font-size:2.4rem; color:var(--gold); letter-spacing:3px; text-align:center;">KOMBATE ARGENTO</h1>
+        <h1 style="font-size:2.3rem; color:var(--gold); letter-spacing:3px; text-align:center;">KOMBATE ARGENTO</h1>
         <p style="color:var(--celeste); font-weight:600;">Elegí tu torre de dificultad</p>
         <div class="towers">
           <button class="btn btn-primary" onclick="selectTower(0)">TORRE AMATEUR (4 peleas)</button>
@@ -192,15 +219,13 @@
         </div>
       </div>
 
-      <!-- Pantalla Selección de Personaje -->
       <div id="selectScreen" class="overlay hidden">
         <h2 style="color:var(--gold); letter-spacing:2px;">ELEGÍ TU LUCHADOR</h2>
         <div id="rosterGrid" class="roster-grid"></div>
-        <button id="btnStartFight" class="btn btn-primary" style="margin-top:6px;">¡COMENZAR TORRE!</button>
+        <button id="btnStartFight" class="btn btn-primary" style="margin-top:4px;">¡COMENZAR TORRE!</button>
       </div>
     </div>
 
-    <!-- Ventana de diálogo fija abajo (no tapa el escenario) -->
     <div class="dialogue-box">
       <div id="dlgAvatar" class="dlg-avatar">AR</div>
       <div>
@@ -210,70 +235,37 @@
     </div>
   </div>
 
+  <div class="touch-controls">
+    <div class="pad-group">
+      <button class="pad-btn" data-key="ArrowLeft">◀</button>
+      <button class="pad-btn" data-key="ArrowDown">▼</button>
+      <button class="pad-btn" data-key="ArrowUp">▲</button>
+      <button class="pad-btn" data-key="ArrowRight">▶</button>
+    </div>
+    <div class="pad-group">
+      <button class="pad-btn" data-act="punch">J PIÑA</button>
+      <button class="pad-btn" data-act="kick">K PATADA</button>
+      <button class="pad-btn" data-act="special" style="border-color:var(--gold); color:var(--gold);">L ESPECIAL</button>
+      <button class="pad-btn" data-key="KeyI">I BLOQ</button>
+    </div>
+  </div>
+
   <div class="controls-hint">
-    Controles: <b>A / D</b> o <b>← / →</b> Mover &nbsp;|&nbsp; <b>W / ↑</b> Saltar &nbsp;|&nbsp; <b>S / ↓</b> Agacharse &nbsp;|&nbsp;
-    <b>J</b> Piña &nbsp;|&nbsp; <b>K</b> Patada &nbsp;|&nbsp; <b>L</b> Poder Especial &nbsp;|&nbsp; <b>I</b> Bloquear
+    Teclado: <b>A/D</b> o <b>←/→</b> Mover &nbsp;|&nbsp; <b>W/↑</b> Saltar &nbsp;|&nbsp; <b>S/↓</b> Agacharse &nbsp;|&nbsp;
+    <b>J</b> Piña &nbsp;|&nbsp; <b>K</b> Patada &nbsp;|&nbsp; <b>L</b> Especial &nbsp;|&nbsp; <b>I</b> Bloquear
   </div>
 
   <script>
-    // ====== DATOS DE LOS 9 PERSONAJES ======
-    // Si agregás imágenes PNG/JPG en assets/portraits/<id>.png se cargan solas;
-    // si no existen, el juego funciona igual usando color + iniciales.
     const FIGHTERS = [
-      {
-        id: 'maradona', name: 'Diego Maradona', short: 'D10S',
-        color: '#2ea8ff', accent: '#ffffff', h: 1.00, w: 1.06,
-        special: 'LA MANO DE D10S',
-        quotes: ['¡Vamos Argentina!', 'La pelota no se mancha.', '¿Qué te pasa, gil?']
-      },
-      {
-        id: 'nomequemes', name: 'El de "No me quemés"', short: 'NMQ',
-        color: '#4e6e58', accent: '#ffd166', h: 1.02, w: 0.96,
-        special: 'SOPLÁ ACÁ',
-        quotes: ['¡No me quemés!', 'Me levanté los lentes y estaba la cámara.', 'Dejame pasar que voy bien.']
-      },
-      {
-        id: 'messi', name: 'Lionel Messi', short: 'LEO',
-        color: '#74acdf', accent: '#f5c542', h: 0.98, w: 0.98,
-        special: "ANDÁ PA' ALLÁ",
-        quotes: ['¿Qué mirás, bobo?', "Andá pa' allá, bobo.", 'Tranquilo, vamos paso a paso.']
-      },
-      {
-        id: 'viale', name: 'Mauro Viale', short: 'MV',
-        color: '#d8c8a8', accent: '#4a3525', h: 1.12, w: 0.88,
-        special: 'ARREPENTIMIENTO',
-        quotes: ['Usted se tiene que arrepentir de lo que dijo.', 'A ver si nos entendemos.', '¡No me grite!']
-      },
-      {
-        id: 'samid', name: 'Alberto Samid', short: 'AS',
-        color: '#f7a8b8', accent: '#333344', h: 0.92, w: 1.24,
-        special: 'BARBARIDAD',
-        quotes: ['Usted avaló la bomba.', '¿Cómo va a decir semejante barbaridad?', '¡Venga para acá!']
-      },
-      {
-        id: 'moria', name: 'Moria Casán', short: 'MC',
-        color: '#00a896', accent: '#111111', h: 1.04, w: 0.96,
-        special: '¿QUIÉNES SON?',
-        quotes: ['¿Quiénes son?', '¡Si querés llorar, llorá!', 'Decorado de cartón pintado.']
-      },
-      {
-        id: 'susana', name: 'Susana Giménez', short: 'SG',
-        color: '#f5d061', accent: '#ff99c8', h: 1.03, w: 0.98,
-        special: '¿VIVO?',
-        quotes: ['¿Vivo?', '¡Hola Susana!', '¡Me muero!']
-      },
-      {
-        id: 'enpedo', name: 'Chica "En Pedo"', short: 'EP',
-        color: '#e63946', accent: '#f1faee', h: 0.97, w: 0.90,
-        special: 'CORCHO DE SIDRA',
-        quotes: ['La Navidad la paso... en pedo.', 'Vine a último momento al shopping.', '¿Salió en vivo?']
-      },
-      {
-        id: 'boletero', name: 'El Boletero', short: 'EB',
-        color: '#2b4570', accent: '#a8dadc', h: 0.99, w: 1.16,
-        special: '¡ATIENDO BOLUDOS!',
-        quotes: ['¡Atiendo boludos!', '¿No te das cuenta de que atiendo boludos?', 'Decí adónde vas.']
-      }
+      { id: 'maradona', name: 'Diego Maradona', short: 'D10S', color: '#2ea8ff', accent: '#ffffff', h: 1.00, w: 1.06, special: 'LA MANO DE D10S', quotes: ['¡Vamos Argentina!', 'La pelota no se mancha.', '¿Qué te pasa, gil?'] },
+      { id: 'nomequemes', name: 'El de "No me quemés"', short: 'NMQ', color: '#4e6e58', accent: '#ffd166', h: 1.02, w: 0.96, special: 'SOPLÁ ACÁ', quotes: ['¡No me quemés!', 'Me levanté los lentes y estaba la cámara.', 'Dejame pasar que voy bien.'] },
+      { id: 'messi', name: 'Lionel Messi', short: 'LEO', color: '#74acdf', accent: '#f5c542', h: 0.98, w: 0.98, special: "ANDÁ PA' ALLÁ", quotes: ['¿Qué mirás, bobo?', "Andá pa' allá, bobo.", 'Tranquilo, vamos paso a paso.'] },
+      { id: 'viale', name: 'Mauro Viale', short: 'MV', color: '#d8c8a8', accent: '#4a3525', h: 1.12, w: 0.88, special: 'ARREPENTIMIENTO', quotes: ['Usted se tiene que arrepentir de lo que dijo.', 'A ver si nos entendemos.', '¡No me grite!'] },
+      { id: 'samid', name: 'Alberto Samid', short: 'AS', color: '#f7a8b8', accent: '#333344', h: 0.92, w: 1.24, special: 'BARBARIDAD', quotes: ['Usted avaló la bomba.', '¿Cómo va a decir semejante barbaridad?', '¡Venga para acá!'] },
+      { id: 'moria', name: 'Moria Casán', short: 'MC', color: '#00a896', accent: '#111111', h: 1.04, w: 0.96, special: '¿QUIÉNES SON?', quotes: ['¿Quiénes son?', '¡Si querés llorar, llorá!', 'Decorado de cartón pintado.'] },
+      { id: 'susana', name: 'Susana Giménez', short: 'SG', color: '#f5d061', accent: '#ff99c8', h: 1.03, w: 0.98, special: '¿VIVO?', quotes: ['¿Vivo?', '¡Hola Susana!', '¡Me muero!'] },
+      { id: 'enpedo', name: 'Chica "En Pedo"', short: 'EP', color: '#e63946', accent: '#f1faee', h: 0.97, w: 0.90, special: 'CORCHO DE SIDRA', quotes: ['La Navidad la paso... en pedo.', 'Vine a último momento al shopping.', '¿Salió en vivo?'] },
+      { id: 'boletero', name: 'El Boletero', short: 'EB', color: '#2b4570', accent: '#a8dadc', h: 0.99, w: 1.16, special: '¡ATIENDO BOLUDOS!', quotes: ['¡Atiendo boludos!', '¿No te das cuenta de que atiendo boludos?', 'Decí adónde vas.'] }
     ];
 
     const STAGES = [
@@ -289,20 +281,68 @@
 
     const TOWERS = [4, 6, 8];
 
-    // ====== AUDIO WEB AUDIO (estilo arcade / MK argento) ======
+    // Busca primero en la raíz (./id.png) y luego en assets/portraits/id.png
+    const imgCache = {};
+    function loadPortraitCandidate(id, paths, idx, cb) {
+      if (idx >= paths.length) { cb(null); return; }
+      const img = new Image();
+      img.onload = () => cb(img);
+      img.onerror = () => loadPortraitCandidate(id, paths, idx + 1, cb);
+      img.src = paths[idx];
+    }
+    function getPortraitImg(id) {
+      if (imgCache[id] !== undefined) return imgCache[id];
+      imgCache[id] = null;
+      loadPortraitCandidate(id, [`./${id}.png`, `assets/portraits/${id}.png`], 0, (img) => {
+        if (img) imgCache[id] = img;
+      });
+      return null;
+    }
+
+    function applyAvatarImg(el, fighter) {
+      if (!fighter) { el.style.background = '#222'; el.style.color = '#fff'; el.textContent = 'AR'; return; }
+      el.style.background = fighter.color;
+      el.style.color = '#111';
+      el.textContent = fighter.short;
+      const img = new Image();
+      img.onload = () => {
+        el.innerHTML = '';
+        img.style.width = '100%';
+        img.style.height = '100%';
+        img.style.objectFit = 'cover';
+        el.appendChild(img);
+      };
+      img.onerror = () => {
+        const img2 = new Image();
+        img2.onload = () => {
+          el.innerHTML = '';
+          img2.style.width = '100%';
+          img2.style.height = '100%';
+          img2.style.objectFit = 'cover';
+          el.appendChild(img2);
+        };
+        img2.src = `assets/portraits/${fighter.id}.png`;
+      };
+      img.src = `./${fighter.id}.png`;
+    }
+
     let audioCtx = null, musicTimer = null, musicOn = false, stepIdx = 0;
     function ensureAudio() {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      } catch (_) {}
     }
     function playTone(freq, dur, type = 'sawtooth', vol = 0.08) {
       if (!audioCtx) return;
-      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.type = type; o.frequency.value = freq;
-      g.gain.setValueAtTime(vol, audioCtx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-      o.connect(g); g.connect(audioCtx.destination);
-      o.start(); o.stop(audioCtx.currentTime + dur);
+      try {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = type; o.frequency.value = freq;
+        g.gain.setValueAtTime(vol, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + dur);
+      } catch (_) {}
     }
     function toggleMusic() {
       ensureAudio();
@@ -316,7 +356,7 @@
           const l = lead[stepIdx % lead.length];
           if (l) playTone(l, 0.16, 'sawtooth', 0.045);
           stepIdx++;
-        }, 217); // ~138 BPM en corcheas
+        }, 217);
       } else if (musicTimer) {
         clearInterval(musicTimer);
         musicTimer = null;
@@ -324,66 +364,50 @@
     }
     document.getElementById('btnMusic').onclick = toggleMusic;
 
-    // ====== ESTADO DEL JUEGO ======
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
     const keys = {};
-    const imgCache = {};
-
-    function getPortraitImg(id) {
-      if (imgCache[id] !== undefined) return imgCache[id];
-      const img = new Image();
-      img.src = `assets/portraits/${id}.png`;
-      img.onload = () => { imgCache[id] = img; };
-      img.onerror = () => { imgCache[id] = null; };
-      imgCache[id] = null;
-      return null;
-    }
 
     let selectedTower = 0;
     let selectedFighterIdx = 0;
-    let state = 'menu'; // menu | select | fight | roundEnd | matchEnd
+    let state = 'menu';
     let towerQueue = [];
     let fightIndex = 0;
     let currentStage = STAGES[0];
     let roundNum = 1, p1Wins = 0, p2Wins = 0;
     let bannerText = '', bannerTimer = 0;
-    let roundTimer = 99;
-    let timerAcc = 0;
+    let roundTimer = 99, timerAcc = 0;
     let p1 = null, p2 = null;
+    let roundTimeout = null;
 
     function setDialogue(fighter, text) {
       document.getElementById('dlgName').textContent = fighter ? fighter.name.toUpperCase() : 'SISTEMA';
       document.getElementById('dlgText').textContent = text;
-      const av = document.getElementById('dlgAvatar');
-      if (!fighter) { av.textContent = 'AR'; return; }
-      const src = `assets/portraits/${fighter.id}.png`;
-      av.style.background = fighter.color;
-      av.innerHTML = `<img src="${src}" alt="${fighter.short}" onerror="this.parentElement.textContent='${fighter.short}'">`;
+      applyAvatarImg(document.getElementById('dlgAvatar'), fighter);
     }
 
     function createUnit(f, x, facing) {
-      return {
-        f, x, y: 0, vx: 0, vy: 0, facing,
-        hp: 100, hpShow: 100,
-        crouch: false, block: false,
-        attackTimer: 0, attackType: '', hitDone: false,
-        hurtTimer: 0, specialCd: 0
-      };
+      getPortraitImg(f.id);
+      return { f, x, y: 0, vy: 0, facing, hp: 100, hpShow: 100, crouch: false, block: false, attackTimer: 0, attackType: '', hitDone: false, hurtTimer: 0, specialCd: 0 };
     }
 
-    // Construir selector de personajes
     const rosterGrid = document.getElementById('rosterGrid');
     FIGHTERS.forEach((f, idx) => {
+      getPortraitImg(f.id);
       const card = document.createElement('div');
       card.className = 'card' + (idx === 0 ? ' selected' : '');
-      card.innerHTML = `
-        <div class="card-thumb" style="background:${f.color}; color:#111;">
-          <img src="assets/portraits/${f.id}.png" alt="${f.short}" onerror="this.parentElement.textContent='${f.short}'">
-        </div>
-        <div class="card-name">${f.name}</div>
-        <div class="card-sub">${f.special}</div>
-      `;
+      const thumb = document.createElement('div');
+      thumb.className = 'card-thumb';
+      applyAvatarImg(thumb, f);
+      card.appendChild(thumb);
+      const nm = document.createElement('div');
+      nm.className = 'card-name';
+      nm.textContent = f.name;
+      const sb = document.createElement('div');
+      sb.className = 'card-sub';
+      sb.textContent = f.special;
+      card.appendChild(nm);
+      card.appendChild(sb);
       card.onclick = () => {
         selectedFighterIdx = idx;
         document.querySelectorAll('.card').forEach((c, i) => c.classList.toggle('selected', i === idx));
@@ -402,6 +426,7 @@
     window.selectTower = selectTower;
 
     document.getElementById('btnMenu').onclick = () => {
+      if (roundTimeout) { clearTimeout(roundTimeout); roundTimeout = null; }
       state = 'menu';
       document.getElementById('menuScreen').classList.remove('hidden');
       document.getElementById('selectScreen').classList.add('hidden');
@@ -409,6 +434,7 @@
     };
 
     document.getElementById('btnStartFight').onclick = () => {
+      ensureAudio();
       const count = TOWERS[selectedTower];
       const pool = FIGHTERS.filter((_, i) => i !== selectedFighterIdx).sort(() => Math.random() - 0.5);
       towerQueue = pool.slice(0, count);
@@ -428,9 +454,7 @@
       const f2 = towerQueue[fightIndex];
       p1 = createUnit(f1, 300, 1);
       p2 = createUnit(f2, 980, -1);
-      roundTimer = 99;
-      timerAcc = 0;
-      state = 'fight';
+      roundTimer = 99; timerAcc = 0; state = 'fight';
       bannerText = (p1Wins === 1 && p2Wins === 1) ? 'FINAL ROUND' : `ROUND ${roundNum}`;
       bannerTimer = 1.6;
       setDialogue(f2, f2.quotes[roundNum % f2.quotes.length]);
@@ -446,11 +470,27 @@
     });
     window.addEventListener('keyup', e => { keys[e.code] = false; });
 
+    document.querySelectorAll('.pad-btn[data-key]').forEach(btn => {
+      const code = btn.dataset.key;
+      const down = e => { e.preventDefault(); keys[code] = true; };
+      const up = e => { e.preventDefault(); keys[code] = false; };
+      btn.addEventListener('pointerdown', down);
+      btn.addEventListener('pointerup', up);
+      btn.addEventListener('pointerleave', up);
+      btn.addEventListener('pointercancel', up);
+    });
+    document.querySelectorAll('.pad-btn[data-act]').forEach(btn => {
+      btn.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        if (state === 'fight') triggerAttack(p1, btn.dataset.act);
+      });
+    });
+
     function triggerAttack(u, type) {
-      if (u.attackTimer > 0 || u.hurtTimer > 0) return;
+      if (!u || u.attackTimer > 0 || u.hurtTimer > 0) return;
       if (type === 'special' && u.specialCd > 0) return;
       u.attackType = type;
-      u.attackTimer = type === 'special' ? 0.45 : (type === 'kick' ? 0.3 : 0.22);
+      u.attackTimer = type === 'special' ? 0.45 : (type === 'kick' ? 0.30 : 0.22);
       u.hitDone = false;
       if (type === 'special') {
         u.specialCd = 3.0;
@@ -461,7 +501,17 @@
       }
     }
 
-    // ====== BUCLE PRINCIPAL ======
+    function roundRectPath(x, y, w, h, r) {
+      const rad = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rad);
+      ctx.arcTo(x + w, y + h, x, y + h, rad);
+      ctx.arcTo(x, y + h, x, y, rad);
+      ctx.arcTo(x, y, x + w, y, rad);
+      ctx.closePath();
+    }
+
     let last = performance.now();
     function loop(now) {
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -476,31 +526,22 @@
       if (state !== 'fight') return;
 
       timerAcc += dt;
-      if (timerAcc >= 1) {
-        timerAcc = 0;
-        roundTimer = Math.max(0, roundTimer - 1);
-      }
+      if (timerAcc >= 1) { timerAcc = 0; roundTimer = Math.max(0, roundTimer - 1); }
 
-      // Controles P1
       p1.crouch = !!(keys['KeyS'] || keys['ArrowDown']);
       p1.block = !!keys['KeyI'];
       let move = 0;
       if (keys['KeyA'] || keys['ArrowLeft']) move -= 1;
       if (keys['KeyD'] || keys['ArrowRight']) move += 1;
-      if (!p1.crouch && p1.attackTimer <= 0 && p1.hurtTimer <= 0) {
-        p1.x += move * 320 * dt;
-      }
+      if (!p1.crouch && p1.attackTimer <= 0 && p1.hurtTimer <= 0) p1.x += move * 320 * dt;
       if ((keys['KeyW'] || keys['ArrowUp']) && p1.y === 0) p1.vy = -650;
 
-      // IA simple P2
       const dist = p2.x - p1.x;
       const aiSpeed = 150 + selectedTower * 55;
-      p2.block = false;
-      p2.crouch = false;
+      p2.block = false; p2.crouch = false;
       if (p2.attackTimer <= 0 && p2.hurtTimer <= 0) {
-        if (Math.abs(dist) > 125) {
-          p2.x -= Math.sign(dist) * aiSpeed * dt;
-        } else if (Math.random() < (0.02 + selectedTower * 0.015)) {
+        if (Math.abs(dist) > 125) p2.x -= Math.sign(dist) * aiSpeed * dt;
+        else if (Math.random() < (0.02 + selectedTower * 0.015)) {
           const r = Math.random();
           if (r < 0.15 && p2.specialCd <= 0) triggerAttack(p2, 'special');
           else if (r < 0.55) triggerAttack(p2, 'kick');
@@ -508,10 +549,8 @@
         }
       }
 
-      // Física y colisión
       [p1, p2].forEach(u => {
-        u.vy += 1700 * dt;
-        u.y += u.vy * dt;
+        u.vy += 1700 * dt; u.y += u.vy * dt;
         if (u.y > 0) { u.y = 0; u.vy = 0; }
         u.x = Math.max(70, Math.min(1210, u.x));
         if (u.attackTimer > 0) u.attackTimer -= dt;
@@ -523,34 +562,27 @@
       p1.facing = p1.x <= p2.x ? 1 : -1;
       p2.facing = -p1.facing;
 
-      // Daño de ataques
       checkHit(p1, p2);
       checkHit(p2, p1);
 
-      // Fin de round
       if (p1.hp <= 0 || p2.hp <= 0 || roundTimer <= 0) {
         if (p1.hp >= p2.hp) { p1Wins++; bannerText = `${p1.f.name.toUpperCase()} GANA`; }
         else { p2Wins++; bannerText = `${p2.f.name.toUpperCase()} GANA`; }
         bannerTimer = 2.0;
         state = 'roundEnd';
-        setTimeout(() => {
+        roundTimeout = setTimeout(() => {
           if (p1Wins >= 2) {
             fightIndex++;
             if (fightIndex >= towerQueue.length) {
               bannerText = '¡CAMPEÓN ARGENTO!';
               setDialogue(p1.f, '¡Ganaste la torre completa! ' + p1.f.quotes[0]);
               state = 'matchEnd';
-            } else {
-              startMatch();
-            }
+            } else startMatch();
           } else if (p2Wins >= 2) {
             bannerText = 'FIN DEL COMBATE';
             setDialogue(p2.f, p2.f.quotes[0]);
             state = 'matchEnd';
-          } else {
-            roundNum++;
-            startRound();
-          }
+          } else { roundNum++; startRound(); }
         }, 2000);
       }
     }
@@ -570,7 +602,6 @@
     }
 
     function draw() {
-      // Fondo / escenario
       const g = ctx.createLinearGradient(0, 0, 0, 720);
       g.addColorStop(0, currentStage.sky1);
       g.addColorStop(0.75, currentStage.sky2);
@@ -579,18 +610,13 @@
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 1280, 720);
 
-      // Piso y línea
       ctx.fillStyle = currentStage.accent;
       ctx.fillRect(0, 540, 1280, 4);
 
-      if (p1 && p2) {
-        drawUnit(p1);
-        drawUnit(p2);
-        drawHUD();
-      }
+      if (p1 && p2) { drawUnit(p1); drawUnit(p2); drawHUD(); }
 
       if (bannerTimer > 0 && bannerText) {
-        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillStyle = 'rgba(0,0,0,0.58)';
         ctx.fillRect(0, 290, 1280, 110);
         ctx.fillStyle = '#f5c542';
         ctx.font = '900 58px Segoe UI, sans-serif';
@@ -604,9 +630,8 @@
       const scaleH = u.f.h * (u.crouch ? 0.72 : 1);
       const bodyW = 68 * u.f.w;
       const bodyH = 115 * scaleH;
-      const headR = 32;
+      const headR = 34;
 
-      // Sombra en el piso
       ctx.fillStyle = 'rgba(0,0,0,0.45)';
       ctx.beginPath();
       ctx.ellipse(u.x, 616, 48 * u.f.w, 12, 0, 0, Math.PI * 2);
@@ -616,30 +641,24 @@
       ctx.translate(u.x, groundY);
       ctx.scale(u.facing, 1);
 
-      // Piernas con volumen (rectángulos redondeados, no palitos)
       ctx.fillStyle = '#1f2433';
       ctx.strokeStyle = '#09090d';
       ctx.lineWidth = 3;
-      const legH = 72 * scaleH;
-      ctx.beginPath();
-      ctx.roundRect(-bodyW * 0.36, -legH, bodyW * 0.30, legH, 10);
-      ctx.roundRect(bodyW * 0.06, -legH, bodyW * 0.30, legH, 10);
+      const legH = 74 * scaleH;
+      roundRectPath(-bodyW * 0.36, -legH, bodyW * 0.31, legH, 10);
+      ctx.fill(); ctx.stroke();
+      roundRectPath(bodyW * 0.05, -legH, bodyW * 0.31, legH, 10);
       ctx.fill(); ctx.stroke();
 
-      // Torso
       ctx.fillStyle = u.hurtTimer > 0 ? '#ff6b6b' : u.f.color;
-      ctx.beginPath();
-      ctx.roundRect(-bodyW * 0.5, -legH - bodyH + 16, bodyW, bodyH, 16);
+      roundRectPath(-bodyW * 0.5, -legH - bodyH + 16, bodyW, bodyH, 16);
       ctx.fill(); ctx.stroke();
 
-      // Brazo de ataque / guardia
-      const reach = u.attackTimer > 0 ? (u.attackType === 'special' ? 95 : 68) : 22;
+      const reach = u.attackTimer > 0 ? (u.attackType === 'special' ? 98 : 70) : 26;
       ctx.fillStyle = u.f.accent;
-      ctx.beginPath();
-      ctx.roundRect(bodyW * 0.25, -legH - bodyH + 34, reach, 26, 12);
+      roundRectPath(bodyW * 0.25, -legH - bodyH + 34, reach, 26, 12);
       ctx.fill(); ctx.stroke();
 
-      // Cabeza / retrato circular
       const headY = -legH - bodyH - 12;
       const img = getPortraitImg(u.f.id);
       ctx.save();
@@ -670,23 +689,19 @@
     }
 
     function drawHUD() {
-      // Barras de vida
       ctx.fillStyle = 'rgba(0,0,0,0.6)';
       ctx.fillRect(40, 28, 480, 28);
       ctx.fillRect(760, 28, 480, 28);
 
-      // Barra amarilla de daño retrasado
       ctx.fillStyle = '#f5c542';
       ctx.fillRect(40, 28, 4.8 * p1.hpShow, 28);
       ctx.fillRect(760 + (480 - 4.8 * p2.hpShow), 28, 4.8 * p2.hpShow, 28);
 
-      // Vida actual
       ctx.fillStyle = '#38bdf8';
       ctx.fillRect(40, 28, 4.8 * p1.hp, 28);
       ctx.fillStyle = '#e63946';
       ctx.fillRect(760 + (480 - 4.8 * p2.hp), 28, 4.8 * p2.hp, 28);
 
-      // Nombres y escenario
       ctx.fillStyle = '#fff';
       ctx.font = '800 20px Segoe UI, sans-serif';
       ctx.textAlign = 'left';
@@ -694,7 +709,6 @@
       ctx.textAlign = 'right';
       ctx.fillText(`${'○'.repeat(2 - p2Wins)}${'●'.repeat(p2Wins)}  ${p2.f.name}`, 1238, 82);
 
-      // Timer central
       ctx.fillStyle = '#f5c542';
       ctx.font = '900 44px Segoe UI, sans-serif';
       ctx.textAlign = 'center';
