@@ -1,8 +1,9 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>KOMBATE ARGENTO</title>
   <style>
     :root {
@@ -22,7 +23,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 14px;
+      padding: 12px;
     }
     .topbar {
       width: 100%;
@@ -31,11 +32,11 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 10px;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
     }
     .title {
-      font-size: 1.35rem;
+      font-size: 1.3rem;
       font-weight: 900;
       letter-spacing: 2px;
       color: var(--gold);
@@ -45,14 +46,16 @@
       background: #23233d;
       color: var(--text);
       border: 1px solid #3c3c66;
-      padding: 7px 14px;
+      padding: 7px 12px;
       border-radius: 6px;
       cursor: pointer;
       font-weight: 700;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       text-decoration: none;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
     }
     .btn:hover { background: #303055; }
     .btn-primary {
@@ -76,6 +79,7 @@
       width: 100%;
       aspect-ratio: 16 / 9;
       background: #101020;
+      overflow: hidden;
     }
     canvas {
       width: 100%;
@@ -86,15 +90,15 @@
     .dialogue-box {
       display: flex;
       align-items: center;
-      gap: 14px;
-      padding: 12px 16px;
+      gap: 12px;
+      padding: 10px 14px;
       background: var(--panel);
       border-top: 2px solid var(--gold);
-      min-height: 82px;
+      min-height: 76px;
     }
     .dlg-avatar {
-      width: 56px;
-      height: 56px;
+      width: 52px;
+      height: 52px;
       border-radius: 8px;
       border: 2px solid var(--celeste);
       background: #222;
@@ -102,33 +106,55 @@
       align-items: center;
       justify-content: center;
       font-weight: 900;
-      font-size: 1.1rem;
+      font-size: 1.05rem;
       overflow: hidden;
       flex-shrink: 0;
       color: #111;
     }
-    .dlg-avatar img { width: 100%; height: 100%; object-fit: cover; }
-    .dlg-name { font-weight: 800; color: var(--gold); font-size: 0.9rem; margin-bottom: 2px; }
-    .dlg-text { font-size: 0.98rem; color: var(--text); }
+    .dlg-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+    .dlg-name { font-weight: 800; color: var(--gold); font-size: 0.85rem; margin-bottom: 2px; }
+    .dlg-text { font-size: 0.92rem; color: var(--text); line-height: 1.25; }
 
+    /* Overlays adaptables a celular sin desbordar ni tapar la caja de diálogo */
     .overlay {
       position: absolute;
       inset: 0;
-      background: rgba(10, 10, 20, 0.93);
+      background: rgba(10, 10, 20, 0.96);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 16px;
-      gap: 14px;
+      padding: 12px;
+      gap: 10px;
       z-index: 10;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .overlay-title {
+      font-size: 2rem;
+      color: var(--gold);
+      letter-spacing: 2px;
+      text-align: center;
+      line-height: 1.05;
+    }
+    .overlay-sub {
+      color: var(--celeste);
+      font-weight: 600;
+      font-size: 0.95rem;
+      text-align: center;
     }
     .hidden { display: none !important; }
-    .towers { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .towers {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      width: 100%;
+    }
     .roster-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
+      gap: 6px;
       width: 100%;
       max-width: 720px;
     }
@@ -136,7 +162,7 @@
       background: #1b1b32;
       border: 2px solid #35355e;
       border-radius: 8px;
-      padding: 6px;
+      padding: 5px;
       text-align: center;
       cursor: pointer;
       transition: transform 0.12s, border-color 0.12s;
@@ -147,8 +173,8 @@
     }
     .card-thumb {
       width: 100%;
-      aspect-ratio: 16 / 9;
-      border-radius: 5px;
+      aspect-ratio: 4 / 3;
+      border-radius: 4px;
       background: #272747;
       display: flex;
       align-items: center;
@@ -157,10 +183,52 @@
       margin-bottom: 4px;
       overflow: hidden;
       color: #111;
+      font-size: 0.85rem;
     }
-    .card-thumb img { width: 100%; height: 100%; object-fit: cover; }
-    .card-name { font-size: 0.8rem; font-weight: 800; color: var(--text); }
-    .card-sub { font-size: 0.68rem; color: var(--celeste); }
+    .card-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+    .card-name { font-size: 0.72rem; font-weight: 800; color: var(--text); line-height: 1.1; }
+    .card-sub {
+      font-size: 0.56rem;
+      color: var(--celeste);
+      line-height: 1.1;
+      margin-top: 2px;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    /* Ajuste para celulares en vertical */
+    @media (max-width: 640px) {
+      .arena-wrap.menu-open {
+        aspect-ratio: auto;
+        min-height: 0;
+        height: auto;
+      }
+      .arena-wrap.menu-open canvas {
+        display: none;
+      }
+      .arena-wrap.menu-open .overlay {
+        position: relative;
+        inset: auto;
+        width: 100%;
+        justify-content: flex-start;
+        padding: 14px 10px 18px;
+        gap: 10px;
+      }
+      .overlay-title {
+        font-size: 1.45rem;
+        margin-top: 4px;
+      }
+      .towers {
+        flex-direction: column;
+        align-items: stretch;
+        max-width: 280px;
+      }
+      .towers .btn {
+        width: 100%;
+        padding: 10px 12px;
+        font-size: 0.85rem;
+      }
+    }
 
     .touch-controls {
       width: 100%;
@@ -169,18 +237,18 @@
       justify-content: space-between;
       align-items: center;
       margin-top: 10px;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
     }
-    .pad-group { display: flex; gap: 6px; }
+    .pad-group { display: flex; gap: 6px; flex-wrap: wrap; }
     .pad-btn {
       background: #202038;
       color: #fff;
       border: 1px solid #444477;
       border-radius: 8px;
-      padding: 10px 14px;
+      padding: 10px 13px;
       font-weight: 800;
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       user-select: none;
       -webkit-user-select: none;
       touch-action: manipulation;
@@ -190,7 +258,7 @@
     .controls-hint {
       margin-top: 8px;
       color: var(--muted);
-      font-size: 0.82rem;
+      font-size: 0.78rem;
       text-align: center;
     }
   </style>
@@ -198,7 +266,7 @@
 <body>
   <div class="topbar">
     <div class="title">KOMBATE ARGENTO</div>
-    <div style="display:flex; gap:8px;">
+    <div style="display:flex; gap:6px; flex-wrap:wrap;">
       <a href="index.html" class="btn">ARCADE</a>
       <button id="btnMusic" class="btn">♪ MÚSICA: OFF</button>
       <button id="btnMenu" class="btn">MENÚ</button>
@@ -206,12 +274,12 @@
   </div>
 
   <div class="game-shell">
-    <div class="arena-wrap">
+    <div id="arenaWrap" class="arena-wrap menu-open">
       <canvas id="gameCanvas" width="1280" height="720"></canvas>
 
       <div id="menuScreen" class="overlay">
-        <h1 style="font-size:2.3rem; color:var(--gold); letter-spacing:3px; text-align:center;">KOMBATE ARGENTO</h1>
-        <p style="color:var(--celeste); font-weight:600;">Elegí tu torre de dificultad</p>
+        <h1 class="overlay-title">KOMBATE ARGENTO</h1>
+        <p class="overlay-sub">Elegí tu torre de dificultad</p>
         <div class="towers">
           <button class="btn btn-primary" onclick="selectTower(0)">TORRE AMATEUR (4 peleas)</button>
           <button class="btn btn-primary" onclick="selectTower(1)">TORRE PRIMERA A (6 peleas)</button>
@@ -220,9 +288,9 @@
       </div>
 
       <div id="selectScreen" class="overlay hidden">
-        <h2 style="color:var(--gold); letter-spacing:2px;">ELEGÍ TU LUCHADOR</h2>
+        <h2 class="overlay-title" style="font-size:1.2rem;">ELEGÍ TU LUCHADOR</h2>
         <div id="rosterGrid" class="roster-grid"></div>
-        <button id="btnStartFight" class="btn btn-primary" style="margin-top:4px;">¡COMENZAR TORRE!</button>
+        <button id="btnStartFight" class="btn btn-primary" style="margin-top:4px; padding:10px 20px;">¡COMENZAR TORRE!</button>
       </div>
     </div>
 
@@ -258,7 +326,7 @@
   <script>
     const FIGHTERS = [
       { id: 'maradona', name: 'Diego Maradona', short: 'D10S', color: '#2ea8ff', accent: '#ffffff', h: 1.00, w: 1.06, special: 'LA MANO DE D10S', quotes: ['¡Vamos Argentina!', 'La pelota no se mancha.', '¿Qué te pasa, gil?'] },
-      { id: 'nomequemes', name: 'El de "No me quemés"', short: 'NMQ', color: '#4e6e58', accent: '#ffd166', h: 1.02, w: 0.96, special: 'SOPLÁ ACÁ', quotes: ['¡No me quemés!', 'Me levanté los lentes y estaba la cámara.', 'Dejame pasar que voy bien.'] },
+      { id: 'nomequemes', name: 'No me quemés', short: 'NMQ', color: '#4e6e58', accent: '#ffd166', h: 1.02, w: 0.96, special: 'SOPLÁ ACÁ', quotes: ['¡No me quemés!', 'Me levanté los lentes y estaba la cámara.', 'Dejame pasar que voy bien.'] },
       { id: 'messi', name: 'Lionel Messi', short: 'LEO', color: '#74acdf', accent: '#f5c542', h: 0.98, w: 0.98, special: "ANDÁ PA' ALLÁ", quotes: ['¿Qué mirás, bobo?', "Andá pa' allá, bobo.", 'Tranquilo, vamos paso a paso.'] },
       { id: 'viale', name: 'Mauro Viale', short: 'MV', color: '#d8c8a8', accent: '#4a3525', h: 1.12, w: 0.88, special: 'ARREPENTIMIENTO', quotes: ['Usted se tiene que arrepentir de lo que dijo.', 'A ver si nos entendemos.', '¡No me grite!'] },
       { id: 'samid', name: 'Alberto Samid', short: 'AS', color: '#f7a8b8', accent: '#333344', h: 0.92, w: 1.24, special: 'BARBARIDAD', quotes: ['Usted avaló la bomba.', '¿Cómo va a decir semejante barbaridad?', '¡Venga para acá!'] },
@@ -280,8 +348,8 @@
     ];
 
     const TOWERS = [4, 6, 8];
+    const SPECIAL_COOLDOWN = 1.0;
 
-    // Busca primero en la raíz (./id.png) y luego en assets/portraits/id.png
     const imgCache = {};
     function loadPortraitCandidate(id, paths, idx, cb) {
       if (idx >= paths.length) { cb(null); return; }
@@ -310,6 +378,7 @@
         img.style.width = '100%';
         img.style.height = '100%';
         img.style.objectFit = 'cover';
+        img.style.objectPosition = 'top center';
         el.appendChild(img);
       };
       img.onerror = () => {
@@ -319,6 +388,7 @@
           img2.style.width = '100%';
           img2.style.height = '100%';
           img2.style.objectFit = 'cover';
+          img2.style.objectPosition = 'top center';
           el.appendChild(img2);
         };
         img2.src = `assets/portraits/${fighter.id}.png`;
@@ -364,6 +434,7 @@
     }
     document.getElementById('btnMusic').onclick = toggleMusic;
 
+    const arenaWrap = document.getElementById('arenaWrap');
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
     const keys = {};
@@ -379,6 +450,8 @@
     let roundTimer = 99, timerAcc = 0;
     let p1 = null, p2 = null;
     let roundTimeout = null;
+    let projectiles = [];
+    let effects = [];
 
     function setDialogue(fighter, text) {
       document.getElementById('dlgName').textContent = fighter ? fighter.name.toUpperCase() : 'SISTEMA';
@@ -420,6 +493,7 @@
       selectedTower = t;
       document.getElementById('menuScreen').classList.add('hidden');
       document.getElementById('selectScreen').classList.remove('hidden');
+      arenaWrap.classList.add('menu-open');
       state = 'select';
       setDialogue(FIGHTERS[selectedFighterIdx], FIGHTERS[selectedFighterIdx].quotes[0]);
     }
@@ -430,6 +504,7 @@
       state = 'menu';
       document.getElementById('menuScreen').classList.remove('hidden');
       document.getElementById('selectScreen').classList.add('hidden');
+      arenaWrap.classList.add('menu-open');
       setDialogue(null, 'Elegí una torre de dificultad y tu personaje para empezar.');
     };
 
@@ -440,6 +515,7 @@
       towerQueue = pool.slice(0, count);
       fightIndex = 0;
       document.getElementById('selectScreen').classList.add('hidden');
+      arenaWrap.classList.remove('menu-open');
       startMatch();
     };
 
@@ -454,6 +530,8 @@
       const f2 = towerQueue[fightIndex];
       p1 = createUnit(f1, 300, 1);
       p2 = createUnit(f2, 980, -1);
+      projectiles = [];
+      effects = [];
       roundTimer = 99; timerAcc = 0; state = 'fight';
       bannerText = (p1Wins === 1 && p2Wins === 1) ? 'FINAL ROUND' : `ROUND ${roundNum}`;
       bannerTimer = 1.6;
@@ -493,9 +571,30 @@
       u.attackTimer = type === 'special' ? 0.45 : (type === 'kick' ? 0.30 : 0.22);
       u.hitDone = false;
       if (type === 'special') {
-        u.specialCd = 3.0;
+        u.specialCd = SPECIAL_COOLDOWN;
         setDialogue(u.f, `¡${u.f.special}! — ${u.f.quotes[0]}`);
         playTone(620, 0.2, 'sawtooth', 0.08);
+        // Lanza un proyectil/onda visible con el color del personaje
+        projectiles.push({
+          owner: u,
+          x: u.x + u.facing * 52,
+          y: 470 + u.y,
+          vx: u.facing * 680,
+          color: u.f.color,
+          accent: u.f.accent,
+          label: u.f.special,
+          radius: 26,
+          life: 1.4
+        });
+        effects.push({
+          x: u.x,
+          y: 470 + u.y,
+          r: 22,
+          maxR: 110,
+          color: u.f.accent,
+          life: 0.32,
+          maxLife: 0.32
+        });
       } else {
         playTone(type === 'kick' ? 180 : 260, 0.08, 'square', 0.05);
       }
@@ -565,6 +664,45 @@
       checkHit(p1, p2);
       checkHit(p2, p1);
 
+      // Actualizar proyectiles de poderes especiales
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const pr = projectiles[i];
+        pr.x += pr.vx * dt;
+        pr.life -= dt;
+        const def = pr.owner === p1 ? p2 : p1;
+        const hitX = Math.abs(pr.x - def.x) < 58;
+        const hitY = Math.abs(pr.y - (490 + def.y)) < 95;
+        if (hitX && hitY) {
+          let dmg = def.block ? 6 : 22;
+          def.hp = Math.max(0, def.hp - dmg);
+          def.hurtTimer = 0.28;
+          def.x += Math.sign(pr.vx) * 42;
+          effects.push({
+            x: def.x,
+            y: 470 + def.y,
+            r: 18,
+            maxR: 130,
+            color: '#f5c542',
+            life: 0.36,
+            maxLife: 0.36
+          });
+          playTone(95, 0.14, 'sawtooth', 0.1);
+          projectiles.splice(i, 1);
+          continue;
+        }
+        if (pr.life <= 0 || pr.x < -60 || pr.x > 1340) {
+          projectiles.splice(i, 1);
+        }
+      }
+
+      // Actualizar ondas/explosiones
+      for (let i = effects.length - 1; i >= 0; i--) {
+        const ef = effects[i];
+        ef.life -= dt;
+        ef.r += ((ef.maxR - ef.r) * Math.min(1, dt * 10));
+        if (ef.life <= 0) effects.splice(i, 1);
+      }
+
       if (p1.hp <= 0 || p2.hp <= 0 || roundTimer <= 0) {
         if (p1.hp >= p2.hp) { p1Wins++; bannerText = `${p1.f.name.toUpperCase()} GANA`; }
         else { p2Wins++; bannerText = `${p2.f.name.toUpperCase()} GANA`; }
@@ -588,11 +726,11 @@
     }
 
     function checkHit(att, def) {
-      if (att.attackTimer <= 0 || att.hitDone) return;
-      const range = att.attackType === 'special' ? 190 : (att.attackType === 'kick' ? 135 : 115);
+      if (att.attackTimer <= 0 || att.hitDone || att.attackType === 'special') return;
+      const range = att.attackType === 'kick' ? 135 : 115;
       if (Math.abs(att.x - def.x) <= range && Math.abs(att.y - def.y) < 120) {
         att.hitDone = true;
-        let dmg = att.attackType === 'special' ? 20 : (att.attackType === 'kick' ? 11 : 7);
+        let dmg = att.attackType === 'kick' ? 11 : 7;
         if (def.block) dmg = Math.ceil(dmg * 0.25);
         def.hp = Math.max(0, def.hp - dmg);
         def.hurtTimer = 0.2;
@@ -610,10 +748,17 @@
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 1280, 720);
 
+      drawStageArt(currentStage.name);
+
       ctx.fillStyle = currentStage.accent;
       ctx.fillRect(0, 540, 1280, 4);
 
-      if (p1 && p2) { drawUnit(p1); drawUnit(p2); drawHUD(); }
+      if (p1 && p2) {
+        drawUnit(p1);
+        drawUnit(p2);
+        drawEffectsAndProjectiles();
+        drawHUD();
+      }
 
       if (bannerTimer > 0 && bannerText) {
         ctx.fillStyle = 'rgba(0,0,0,0.58)';
@@ -623,6 +768,126 @@
         ctx.textAlign = 'center';
         ctx.fillText(bannerText, 640, 365);
       }
+    }
+
+    function drawStageArt(name) {
+      ctx.save();
+      if (name === 'Shopping en Navidad') {
+        // Vidrieras iluminadas
+        ctx.fillStyle = 'rgba(255, 220, 140, 0.16)';
+        for (let i = 0; i < 6; i++) {
+          ctx.fillRect(40 + i * 210, 310, 160, 230);
+        }
+        // Árbol de Navidad central
+        ctx.fillStyle = '#1b5e20';
+        ctx.beginPath(); ctx.moveTo(640, 150); ctx.lineTo(540, 540); ctx.lineTo(740, 540); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#f5c542';
+        ctx.beginPath(); ctx.arc(640, 150, 16, 0, Math.PI * 2); ctx.fill();
+        // Guirnaldas / luces
+        const colors = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4'];
+        for (let i = 0; i < 18; i++) {
+          ctx.fillStyle = colors[i % colors.length];
+          ctx.beginPath();
+          ctx.arc(570 + ((i * 37) % 140), 220 + ((i * 29) % 280), 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (name === 'Parque Rivadavia') {
+        // Árboles y copas
+        for (let i = 0; i < 7; i++) {
+          const x = 90 + i * 185;
+          ctx.fillStyle = '#3e2723';
+          ctx.fillRect(x - 10, 410, 20, 130);
+          ctx.fillStyle = i % 2 === 0 ? '#2d6a4f' : '#40916c';
+          ctx.beginPath(); ctx.arc(x, 380, 62, 0, Math.PI * 2); ctx.fill();
+        }
+        // Sendero de piedra
+        ctx.fillStyle = 'rgba(215, 204, 200, 0.35)';
+        ctx.fillRect(0, 555, 1280, 55);
+      } else if (name === 'Cancha de Fútbol') {
+        // Tribunas
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+        ctx.fillRect(0, 250, 1280, 290);
+        // Reflectores
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(140, 120, 16, 200);
+        ctx.fillRect(1124, 120, 16, 200);
+        ctx.fillStyle = 'rgba(255,255,220,0.9)';
+        ctx.fillRect(115, 100, 66, 32);
+        ctx.fillRect(1099, 100, 66, 32);
+        // Líneas de campo
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(640, 540); ctx.lineTo(640, 720); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(640, 610, 110, 28, 0, 0, Math.PI * 2); ctx.stroke();
+      } else if (name === 'Estudio de TV') {
+        // Pantallas y luces de estudio
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+        ctx.fillRect(140, 210, 280, 160);
+        ctx.fillRect(860, 210, 280, 160);
+        ctx.fillStyle = 'rgba(230, 57, 70, 0.25)';
+        ctx.fillRect(490, 180, 300, 190);
+        // Escritorio central de fondo
+        ctx.fillStyle = '#1f2937';
+        ctx.fillRect(470, 460, 340, 80);
+      } else if (name === 'El Obelisco') {
+        // Edificios
+        ctx.fillStyle = '#0f172a';
+        const blds = [
+          [40, 240, 130], [200, 190, 110], [360, 280, 140],
+          [780, 260, 140], [950, 180, 120], [1100, 230, 140]
+        ];
+        blds.forEach(([bx, by, bw]) => ctx.fillRect(bx, by, bw, 540 - by));
+        // Obelisco central
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.moveTo(615, 540); ctx.lineTo(626, 110); ctx.lineTo(640, 72);
+        ctx.lineTo(654, 110); ctx.lineTo(665, 540); ctx.closePath(); ctx.fill();
+      } else if (name === 'Calle Corrientes') {
+        // Marquesinas de teatros
+        ctx.fillStyle = '#1e1b4b';
+        ctx.fillRect(0, 230, 1280, 310);
+        const signs = [['#ec4899', 80], ['#f59e0b', 330], ['#38bdf8', 600], ['#a855f7', 890]];
+        signs.forEach(([col, sx]) => {
+          ctx.fillStyle = col;
+          ctx.globalAlpha = 0.78;
+          ctx.fillRect(sx, 270, 190, 70);
+          ctx.globalAlpha = 1;
+        });
+      } else if (name === 'Purmamarca') {
+        // Cerro de los Siete Colores
+        const bands = [
+          ['#c44536', 250], ['#e07a5f', 300], ['#f2cc8f', 350],
+          ['#a0522d', 400], ['#8d5524', 450], ['#5c3d2e', 495]
+        ];
+        bands.forEach(([col, topY], idx) => {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(0, 540);
+          ctx.lineTo(220, topY + (idx % 2) * 18);
+          ctx.lineTo(480, topY + 26);
+          ctx.lineTo(740, topY - 12);
+          ctx.lineTo(1040, topY + 32);
+          ctx.lineTo(1280, topY + 12);
+          ctx.lineTo(1280, 540);
+          ctx.closePath();
+          ctx.fill();
+        });
+      } else if (name === 'Bariloche') {
+        // Montañas nevadas
+        const peaks = [[0, 540, 240, 190, 520, 540], [320, 540, 640, 140, 960, 540], [760, 540, 1060, 200, 1280, 540]];
+        peaks.forEach(([x1, y1, px, py, x2, y2]) => {
+          ctx.fillStyle = '#334155';
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(px, py); ctx.lineTo(x2, y2); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - 58, py + 92); ctx.lineTo(px + 58, py + 92); ctx.closePath(); ctx.fill();
+        });
+        // Lago Nahuel Huapi
+        ctx.fillStyle = '#0284c7';
+        ctx.globalAlpha = 0.5;
+        ctx.fillRect(0, 505, 1280, 35);
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
     }
 
     function drawUnit(u) {
@@ -688,6 +953,44 @@
       ctx.restore();
     }
 
+    function drawEffectsAndProjectiles() {
+      // Ondas de choque
+      effects.forEach(ef => {
+        const alpha = Math.max(0, ef.life / ef.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = ef.color;
+        ctx.lineWidth = 8 * alpha + 2;
+        ctx.beginPath();
+        ctx.arc(ef.x, ef.y, ef.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // Proyectiles especiales
+      projectiles.forEach(pr => {
+        ctx.save();
+        ctx.fillStyle = pr.color;
+        ctx.strokeStyle = '#f5c542';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = pr.accent;
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y, pr.radius * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fff';
+        ctx.font = '900 16px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(pr.label, pr.x, pr.y - 34);
+        ctx.restore();
+      });
+    }
+
     function drawHUD() {
       ctx.fillStyle = 'rgba(0,0,0,0.6)';
       ctx.fillRect(40, 28, 480, 28);
@@ -702,12 +1005,23 @@
       ctx.fillStyle = '#e63946';
       ctx.fillRect(760 + (480 - 4.8 * p2.hp), 28, 4.8 * p2.hp, 28);
 
+      // Barras de recarga de poder especial (L)
+      const p1Ready = Math.max(0, 1 - p1.specialCd / SPECIAL_COOLDOWN);
+      const p2Ready = Math.max(0, 1 - p2.specialCd / SPECIAL_COOLDOWN);
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(40, 62, 220, 8);
+      ctx.fillRect(1020, 62, 220, 8);
+      ctx.fillStyle = p1Ready >= 1 ? '#f5c542' : '#5ec8f2';
+      ctx.fillRect(40, 62, 220 * p1Ready, 8);
+      ctx.fillStyle = p2Ready >= 1 ? '#f5c542' : '#f472b6';
+      ctx.fillRect(1020 + (220 - 220 * p2Ready), 62, 220 * p2Ready, 8);
+
       ctx.fillStyle = '#fff';
       ctx.font = '800 20px Segoe UI, sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(`${p1.f.name}  ${'●'.repeat(p1Wins)}${'○'.repeat(2 - p1Wins)}`, 42, 82);
+      ctx.fillText(`${p1.f.name}  ${'●'.repeat(p1Wins)}${'○'.repeat(2 - p1Wins)}`, 42, 92);
       ctx.textAlign = 'right';
-      ctx.fillText(`${'○'.repeat(2 - p2Wins)}${'●'.repeat(p2Wins)}  ${p2.f.name}`, 1238, 82);
+      ctx.fillText(`${'○'.repeat(2 - p2Wins)}${'●'.repeat(p2Wins)}  ${p2.f.name}`, 1238, 92);
 
       ctx.fillStyle = '#f5c542';
       ctx.font = '900 44px Segoe UI, sans-serif';
