@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KOMBATE ARGENTO</title>
+  <style>
+    :root {
+      --bg: #0c0c14;
+      --panel: #151526;
+      --gold: #f5c542;
+      --celeste: #5ec8f2;
+      --danger: #e63946;
+      --text: #f4f4f8;
+      --muted: #a0a0ba;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+    .topbar {
+      width: 100%;
+      max-width: 1024px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .title {
+      font-size: 1.4rem;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: var(--gold);
+      text-shadow: 0 2px 10px rgba(245, 197, 66, 0.35);
+    }
+    .btn {
+      background: #23233d;
+      color: var(--text);
+      border: 1px solid #3c3c66;
+      padding: 7px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+    .btn:hover { background: #303055; }
+    .btn-primary {
+      background: var(--gold);
+      color: #111;
+      border: none;
+    }
+    .btn-primary:hover { background: #ffd45e; }
+
+    /* Arena 16:9 estricta */
+    .game-shell {
+      width: 100%;
+      max-width: 1024px;
+      background: #000;
+      border: 2px solid #2e2e4f;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+    }
+    .arena-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #101020;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Ventana de diálogo fija debajo del escenario */
+    .dialogue-box {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 16px;
+      background: var(--panel);
+      border-top: 2px solid var(--gold);
+      min-height: 82px;
+    }
+    .dlg-avatar {
+      width: 56px;
+      height: 56px;
+      border-radius: 8px;
+      border: 2px solid var(--celeste);
+      background: #222;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 1.2rem;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .dlg-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .dlg-name { font-weight: 800; color: var(--gold); font-size: 0.9rem; margin-bottom: 2px; }
+    .dlg-text { font-size: 1rem; color: var(--text); }
+
+    /* Overlays de Menú y Selección */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(10, 10, 20, 0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      gap: 16px;
+      z-index: 10;
+    }
+    .hidden { display: none !important; }
+    .towers { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .roster-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      width: 100%;
+      max-width: 720px;
+    }
+    .card {
+      background: #1b1b32;
+      border: 2px solid #35355e;
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.12s;
+    }
+    .card:hover, .card.selected {
+      border-color: var(--gold);
+      transform: translateY(-2px);
+    }
+    .card-thumb {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 5px;
+      background: #272747;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      margin-bottom: 6px;
+      overflow: hidden;
+    }
+    .card-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .card-name { font-size: 0.82rem; font-weight: 800; color: var(--text); }
+    .card-sub { font-size: 0.7rem; color: var(--celeste); }
+
+    .controls-hint {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="title">KOMBATE ARGENTO</div>
+    <div style="display:flex; gap:8px;">
+      <button id="btnMusic" class="btn">♪ MÚSICA: OFF</button>
+      <button id="btnMenu" class="btn">MENÚ</button>
+    </div>
+  </div>
+
+  <div class="game-shell">
+    <div class="arena-wrap">
+      <canvas id="gameCanvas" width="1280" height="720"></canvas>
+
+      <!-- Pantalla Inicial -->
+      <div id="menuScreen" class="overlay">
+        <h1 style="font-size:2.4rem; color:var(--gold); letter-spacing:3px; text-align:center;">KOMBATE ARGENTO</h1>
+        <p style="color:var(--celeste); font-weight:600;">Elegí tu torre de dificultad</p>
+        <div class="towers">
+          <button class="btn btn-primary" onclick="selectTower(0)">TORRE AMATEUR (4 peleas)</button>
+          <button class="btn btn-primary" onclick="selectTower(1)">TORRE PRIMERA A (6 peleas)</button>
+          <button class="btn btn-primary" onclick="selectTower(2)">TORRE MUNDIAL (8 peleas)</button>
+        </div>
+      </div>
+
+      <!-- Pantalla Selección de Personaje -->
+      <div id="selectScreen" class="overlay hidden">
+        <h2 style="color:var(--gold); letter-spacing:2px;">ELEGÍ TU LUCHADOR</h2>
+        <div id="rosterGrid" class="roster-grid"></div>
+        <button id="btnStartFight" class="btn btn-primary" style="margin-top:6px;">¡COMENZAR TORRE!</button>
+      </div>
+    </div>
+
+    <!-- Ventana de diálogo fija abajo (no tapa el escenario) -->
+    <div class="dialogue-box">
+      <div id="dlgAvatar" class="dlg-avatar">AR</div>
+      <div>
+        <div id="dlgName" class="dlg-name">SISTEMA</div>
+        <div id="dlgText" class="dlg-text">Elegí una torre de dificultad y tu personaje para empezar.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls-hint">
+    Controles: <b>A / D</b> o <b>← / →</b> Mover &nbsp;|&nbsp; <b>W / ↑</b> Saltar &nbsp;|&nbsp; <b>S / ↓</b> Agacharse &nbsp;|&nbsp;
+    <b>J</b> Piña &nbsp;|&nbsp; <b>K</b> Patada &nbsp;|&nbsp; <b>L</b> Poder Especial &nbsp;|&nbsp; <b>I</b> Bloquear
+  </div>
+
+  <script>
+    // ====== DATOS DE LOS 9 PERSONAJES ======
+    // Si agregás imágenes PNG/JPG en assets/portraits/<id>.png se cargan solas;
+    // si no existen, el juego funciona igual usando color + iniciales.
+    const FIGHTERS = [
+      {
+        id: 'maradona', name: 'Diego Maradona', short: 'D10S',
+        color: '#2ea8ff', accent: '#ffffff', h: 1.00, w: 1.06,
+        special: 'LA MANO DE D10S',
+        quotes: ['¡Vamos Argentina!', 'La pelota no se mancha.', '¿Qué te pasa, gil?']
+      },
+      {
+        id: 'nomequemes', name: 'El de "No me quemés"', short: 'NMQ',
+        color: '#4e6e58', accent: '#ffd166', h: 1.02, w: 0.96,
+        special: 'SOPLÁ ACÁ',
+        quotes: ['¡No me quemés!', 'Me levanté los lentes y estaba la cámara.', 'Dejame pasar que voy bien.']
+      },
+      {
+        id: 'messi', name: 'Lionel Messi', short: 'LEO',
+        color: '#74acdf', accent: '#f5c542', h: 0.98, w: 0.98,
+        special: "ANDÁ PA' ALLÁ",
+        quotes: ['¿Qué mirás, bobo?', "Andá pa' allá, bobo.", 'Tranquilo, vamos paso a paso.']
+      },
+      {
+        id: 'viale', name: 'Mauro Viale', short: 'MV',
+        color: '#d8c8a8', accent: '#4a3525', h: 1.12, w: 0.88,
+        special: 'ARREPENTIMIENTO',
+        quotes: ['Usted se tiene que arrepentir de lo que dijo.', 'A ver si nos entendemos.', '¡No me grite!']
+      },
+      {
+        id: 'samid', name: 'Alberto Samid', short: 'AS',
+        color: '#f7a8b8', accent: '#333344', h: 0.92, w: 1.24,
+        special: 'BARBARIDAD',
+        quotes: ['Usted avaló la bomba.', '¿Cómo va a decir semejante barbaridad?', '¡Venga para acá!']
+      },
+      {
+        id: 'moria', name: 'Moria Casán', short: 'MC',
+        color: '#00a896', accent: '#111111', h: 1.04, w: 0.96,
+        special: '¿QUIÉNES SON?',
+        quotes: ['¿Quiénes son?', '¡Si querés llorar, llorá!', 'Decorado de cartón pintado.']
+      },
+      {
+        id: 'susana', name: 'Susana Giménez', short: 'SG',
+        color: '#f5d061', accent: '#ff99c8', h: 1.03, w: 0.98,
+        special: '¿VIVO?',
+        quotes: ['¿Vivo?', '¡Hola Susana!', '¡Me muero!']
+      },
+      {
+        id: 'enpedo', name: 'Chica "En Pedo"', short: 'EP',
+        color: '#e63946', accent: '#f1faee', h: 0.97, w: 0.90,
+        special: 'CORCHO DE SIDRA',
+        quotes: ['La Navidad la paso... en pedo.', 'Vine a último momento al shopping.', '¿Salió en vivo?']
+      },
+      {
+        id: 'boletero', name: 'El Boletero', short: 'EB',
+        color: '#2b4570', accent: '#a8dadc', h: 0.99, w: 1.16,
+        special: '¡ATIENDO BOLUDOS!',
+        quotes: ['¡Atiendo boludos!', '¿No te das cuenta de que atiendo boludos?', 'Decí adónde vas.']
+      }
+    ];
+
+    const STAGES = [
+      { name: 'Shopping en Navidad', sky1: '#2b0f1e', sky2: '#6e1d2f', ground: '#3b2e35', accent: '#f5c542' },
+      { name: 'Parque Rivadavia', sky1: '#1d4e89', sky2: '#7bdff2', ground: '#2d6a4f', accent: '#52b788' },
+      { name: 'Cancha de Fútbol', sky1: '#0b132b', sky2: '#1c2541', ground: '#1b4332', accent: '#74c69d' },
+      { name: 'Estudio de TV', sky1: '#141428', sky2: '#2e294e', ground: '#22223b', accent: '#e63946' },
+      { name: 'El Obelisco', sky1: '#0f172a', sky2: '#334155', ground: '#1e293b', accent: '#38bdf8' },
+      { name: 'Calle Corrientes', sky1: '#1a1025', sky2: '#4c1d95', ground: '#1f1b24', accent: '#f472b6' },
+      { name: 'Purmamarca', sky1: '#e07a5f', sky2: '#f2cc8f', ground: '#8d5524', accent: '#c97b63' },
+      { name: 'Bariloche', sky1: '#1d3557', sky2: '#a8dadc', ground: '#dceefb', accent: '#457b9d' }
+    ];
+
+    const TOWERS = [4, 6, 8];
+
+    // ====== AUDIO WEB AUDIO (estilo arcade / MK argento) ======
+    let audioCtx = null, musicTimer = null, musicOn = false, stepIdx = 0;
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function playTone(freq, dur, type = 'sawtooth', vol = 0.08) {
+      if (!audioCtx) return;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    }
+    function toggleMusic() {
+      ensureAudio();
+      musicOn = !musicOn;
+      document.getElementById('btnMusic').textContent = musicOn ? '♪ MÚSICA: ON' : '♪ MÚSICA: OFF';
+      if (musicOn) {
+        const bass = [110, 110, 130.81, 146.83, 164.81, 146.83, 130.81, 123.47];
+        const lead = [440, 0, 523.25, 493.88, 440, 392, 440, 0];
+        musicTimer = setInterval(() => {
+          playTone(bass[stepIdx % bass.length], 0.14, 'square', 0.05);
+          const l = lead[stepIdx % lead.length];
+          if (l) playTone(l, 0.16, 'sawtooth', 0.045);
+          stepIdx++;
+        }, 217); // ~138 BPM en corcheas
+      } else if (musicTimer) {
+        clearInterval(musicTimer);
+        musicTimer = null;
+      }
+    }
+    document.getElementById('btnMusic').onclick = toggleMusic;
+
+    // ====== ESTADO DEL JUEGO ======
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const keys = {};
+    const imgCache = {};
+
+    function getPortraitImg(id) {
+      if (imgCache[id] !== undefined) return imgCache[id];
+      const img = new Image();
+      img.src = `assets/portraits/${id}.png`;
+      img.onload = () => { imgCache[id] = img; };
+      img.onerror = () => { imgCache[id] = null; };
+      imgCache[id] = null;
+      return null;
+    }
+
+    let selectedTower = 0;
+    let selectedFighterIdx = 0;
+    let state = 'menu'; // menu | select | fight | roundEnd | matchEnd
+    let towerQueue = [];
+    let fightIndex = 0;
+    let currentStage = STAGES[0];
+    let roundNum = 1, p1Wins = 0, p2Wins = 0;
+    let bannerText = '', bannerTimer = 0;
+    let roundTimer = 99;
+    let timerAcc = 0;
+    let p1 = null, p2 = null;
+
+    function setDialogue(fighter, text) {
+      document.getElementById('dlgName').textContent = fighter ? fighter.name.toUpperCase() : 'SISTEMA';
+      document.getElementById('dlgText').textContent = text;
+      const av = document.getElementById('dlgAvatar');
+      if (!fighter) { av.textContent = 'AR'; return; }
+      const src = `assets/portraits/${fighter.id}.png`;
+      av.style.background = fighter.color;
+      av.innerHTML = `<img src="${src}" alt="${fighter.short}" onerror="this.parentElement.textContent='${fighter.short}'">`;
+    }
+
+    function createUnit(f, x, facing) {
+      return {
+        f, x, y: 0, vx: 0, vy: 0, facing,
+        hp: 100, hpShow: 100,
+        crouch: false, block: false,
+        attackTimer: 0, attackType: '', hitDone: false,
+        hurtTimer: 0, specialCd: 0
+      };
+    }
+
+    // Construir selector de personajes
+    const rosterGrid = document.getElementById('rosterGrid');
+    FIGHTERS.forEach((f, idx) => {
+      const card = document.createElement('div');
+      card.className = 'card' + (idx === 0 ? ' selected' : '');
+      card.innerHTML = `
+        <div class="card-thumb" style="background:${f.color}; color:#111;">
+          <img src="assets/portraits/${f.id}.png" alt="${f.short}" onerror="this.parentElement.textContent='${f.short}'">
+        </div>
+        <div class="card-name">${f.name}</div>
+        <div class="card-sub">${f.special}</div>
+      `;
+      card.onclick = () => {
+        selectedFighterIdx = idx;
+        document.querySelectorAll('.card').forEach((c, i) => c.classList.toggle('selected', i === idx));
+        setDialogue(f, f.quotes[0]);
+      };
+      rosterGrid.appendChild(card);
+    });
+
+    function selectTower(t) {
+      selectedTower = t;
+      document.getElementById('menuScreen').classList.add('hidden');
+      document.getElementById('selectScreen').classList.remove('hidden');
+      state = 'select';
+      setDialogue(FIGHTERS[selectedFighterIdx], FIGHTERS[selectedFighterIdx].quotes[0]);
+    }
+    window.selectTower = selectTower;
+
+    document.getElementById('btnMenu').onclick = () => {
+      state = 'menu';
+      document.getElementById('menuScreen').classList.remove('hidden');
+      document.getElementById('selectScreen').classList.add('hidden');
+      setDialogue(null, 'Elegí una torre de dificultad y tu personaje para empezar.');
+    };
+
+    document.getElementById('btnStartFight').onclick = () => {
+      const count = TOWERS[selectedTower];
+      const pool = FIGHTERS.filter((_, i) => i !== selectedFighterIdx).sort(() => Math.random() - 0.5);
+      towerQueue = pool.slice(0, count);
+      fightIndex = 0;
+      document.getElementById('selectScreen').classList.add('hidden');
+      startMatch();
+    };
+
+    function startMatch() {
+      p1Wins = 0; p2Wins = 0; roundNum = 1;
+      currentStage = STAGES[fightIndex % STAGES.length];
+      startRound();
+    }
+
+    function startRound() {
+      const f1 = FIGHTERS[selectedFighterIdx];
+      const f2 = towerQueue[fightIndex];
+      p1 = createUnit(f1, 300, 1);
+      p2 = createUnit(f2, 980, -1);
+      roundTimer = 99;
+      timerAcc = 0;
+      state = 'fight';
+      bannerText = (p1Wins === 1 && p2Wins === 1) ? 'FINAL ROUND' : `ROUND ${roundNum}`;
+      bannerTimer = 1.6;
+      setDialogue(f2, f2.quotes[roundNum % f2.quotes.length]);
+    }
+
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if (state === 'fight') {
+        if (e.code === 'KeyJ') triggerAttack(p1, 'punch');
+        if (e.code === 'KeyK') triggerAttack(p1, 'kick');
+        if (e.code === 'KeyL') triggerAttack(p1, 'special');
+      }
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    function triggerAttack(u, type) {
+      if (u.attackTimer > 0 || u.hurtTimer > 0) return;
+      if (type === 'special' && u.specialCd > 0) return;
+      u.attackType = type;
+      u.attackTimer = type === 'special' ? 0.45 : (type === 'kick' ? 0.3 : 0.22);
+      u.hitDone = false;
+      if (type === 'special') {
+        u.specialCd = 3.0;
+        setDialogue(u.f, `¡${u.f.special}! — ${u.f.quotes[0]}`);
+        playTone(620, 0.2, 'sawtooth', 0.08);
+      } else {
+        playTone(type === 'kick' ? 180 : 260, 0.08, 'square', 0.05);
+      }
+    }
+
+    // ====== BUCLE PRINCIPAL ======
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function update(dt) {
+      if (bannerTimer > 0) bannerTimer -= dt;
+      if (state !== 'fight') return;
+
+      timerAcc += dt;
+      if (timerAcc >= 1) {
+        timerAcc = 0;
+        roundTimer = Math.max(0, roundTimer - 1);
+      }
+
+      // Controles P1
+      p1.crouch = !!(keys['KeyS'] || keys['ArrowDown']);
+      p1.block = !!keys['KeyI'];
+      let move = 0;
+      if (keys['KeyA'] || keys['ArrowLeft']) move -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) move += 1;
+      if (!p1.crouch && p1.attackTimer <= 0 && p1.hurtTimer <= 0) {
+        p1.x += move * 320 * dt;
+      }
+      if ((keys['KeyW'] || keys['ArrowUp']) && p1.y === 0) p1.vy = -650;
+
+      // IA simple P2
+      const dist = p2.x - p1.x;
+      const aiSpeed = 150 + selectedTower * 55;
+      p2.block = false;
+      p2.crouch = false;
+      if (p2.attackTimer <= 0 && p2.hurtTimer <= 0) {
+        if (Math.abs(dist) > 125) {
+          p2.x -= Math.sign(dist) * aiSpeed * dt;
+        } else if (Math.random() < (0.02 + selectedTower * 0.015)) {
+          const r = Math.random();
+          if (r < 0.15 && p2.specialCd <= 0) triggerAttack(p2, 'special');
+          else if (r < 0.55) triggerAttack(p2, 'kick');
+          else triggerAttack(p2, 'punch');
+        }
+      }
+
+      // Física y colisión
+      [p1, p2].forEach(u => {
+        u.vy += 1700 * dt;
+        u.y += u.vy * dt;
+        if (u.y > 0) { u.y = 0; u.vy = 0; }
+        u.x = Math.max(70, Math.min(1210, u.x));
+        if (u.attackTimer > 0) u.attackTimer -= dt;
+        if (u.hurtTimer > 0) u.hurtTimer -= dt;
+        if (u.specialCd > 0) u.specialCd -= dt;
+        if (u.hpShow > u.hp) u.hpShow = Math.max(u.hp, u.hpShow - 40 * dt);
+      });
+
+      p1.facing = p1.x <= p2.x ? 1 : -1;
+      p2.facing = -p1.facing;
+
+      // Daño de ataques
+      checkHit(p1, p2);
+      checkHit(p2, p1);
+
+      // Fin de round
+      if (p1.hp <= 0 || p2.hp <= 0 || roundTimer <= 0) {
+        if (p1.hp >= p2.hp) { p1Wins++; bannerText = `${p1.f.name.toUpperCase()} GANA`; }
+        else { p2Wins++; bannerText = `${p2.f.name.toUpperCase()} GANA`; }
+        bannerTimer = 2.0;
+        state = 'roundEnd';
+        setTimeout(() => {
+          if (p1Wins >= 2) {
+            fightIndex++;
+            if (fightIndex >= towerQueue.length) {
+              bannerText = '¡CAMPEÓN ARGENTO!';
+              setDialogue(p1.f, '¡Ganaste la torre completa! ' + p1.f.quotes[0]);
+              state = 'matchEnd';
+            } else {
+              startMatch();
+            }
+          } else if (p2Wins >= 2) {
+            bannerText = 'FIN DEL COMBATE';
+            setDialogue(p2.f, p2.f.quotes[0]);
+            state = 'matchEnd';
+          } else {
+            roundNum++;
+            startRound();
+          }
+        }, 2000);
+      }
+    }
+
+    function checkHit(att, def) {
+      if (att.attackTimer <= 0 || att.hitDone) return;
+      const range = att.attackType === 'special' ? 190 : (att.attackType === 'kick' ? 135 : 115);
+      if (Math.abs(att.x - def.x) <= range && Math.abs(att.y - def.y) < 120) {
+        att.hitDone = true;
+        let dmg = att.attackType === 'special' ? 20 : (att.attackType === 'kick' ? 11 : 7);
+        if (def.block) dmg = Math.ceil(dmg * 0.25);
+        def.hp = Math.max(0, def.hp - dmg);
+        def.hurtTimer = 0.2;
+        def.x += att.facing * 26;
+        playTone(110, 0.09, 'triangle', 0.08);
+      }
+    }
+
+    function draw() {
+      // Fondo / escenario
+      const g = ctx.createLinearGradient(0, 0, 0, 720);
+      g.addColorStop(0, currentStage.sky1);
+      g.addColorStop(0.75, currentStage.sky2);
+      g.addColorStop(0.75, currentStage.ground);
+      g.addColorStop(1, '#0c0c12');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 1280, 720);
+
+      // Piso y línea
+      ctx.fillStyle = currentStage.accent;
+      ctx.fillRect(0, 540, 1280, 4);
+
+      if (p1 && p2) {
+        drawUnit(p1);
+        drawUnit(p2);
+        drawHUD();
+      }
+
+      if (bannerTimer > 0 && bannerText) {
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(0, 290, 1280, 110);
+        ctx.fillStyle = '#f5c542';
+        ctx.font = '900 58px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(bannerText, 640, 365);
+      }
+    }
+
+    function drawUnit(u) {
+      const groundY = 610 + u.y;
+      const scaleH = u.f.h * (u.crouch ? 0.72 : 1);
+      const bodyW = 68 * u.f.w;
+      const bodyH = 115 * scaleH;
+      const headR = 32;
+
+      // Sombra en el piso
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(u.x, 616, 48 * u.f.w, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(u.x, groundY);
+      ctx.scale(u.facing, 1);
+
+      // Piernas con volumen (rectángulos redondeados, no palitos)
+      ctx.fillStyle = '#1f2433';
+      ctx.strokeStyle = '#09090d';
+      ctx.lineWidth = 3;
+      const legH = 72 * scaleH;
+      ctx.beginPath();
+      ctx.roundRect(-bodyW * 0.36, -legH, bodyW * 0.30, legH, 10);
+      ctx.roundRect(bodyW * 0.06, -legH, bodyW * 0.30, legH, 10);
+      ctx.fill(); ctx.stroke();
+
+      // Torso
+      ctx.fillStyle = u.hurtTimer > 0 ? '#ff6b6b' : u.f.color;
+      ctx.beginPath();
+      ctx.roundRect(-bodyW * 0.5, -legH - bodyH + 16, bodyW, bodyH, 16);
+      ctx.fill(); ctx.stroke();
+
+      // Brazo de ataque / guardia
+      const reach = u.attackTimer > 0 ? (u.attackType === 'special' ? 95 : 68) : 22;
+      ctx.fillStyle = u.f.accent;
+      ctx.beginPath();
+      ctx.roundRect(bodyW * 0.25, -legH - bodyH + 34, reach, 26, 12);
+      ctx.fill(); ctx.stroke();
+
+      // Cabeza / retrato circular
+      const headY = -legH - bodyH - 12;
+      const img = getPortraitImg(u.f.id);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, headY, headR, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.fillStyle = '#222';
+      ctx.fill();
+      ctx.clip();
+      if (img) {
+        ctx.drawImage(img, -headR, headY - headR, headR * 2, headR * 2);
+      } else {
+        ctx.fillStyle = u.f.color;
+        ctx.fillRect(-headR, headY - headR, headR * 2, headR * 2);
+        ctx.fillStyle = '#111';
+        ctx.font = '900 18px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(u.f.short, 0, headY + 6);
+      }
+      ctx.restore();
+      ctx.strokeStyle = '#f5c542';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, headY, headR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawHUD() {
+      // Barras de vida
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(40, 28, 480, 28);
+      ctx.fillRect(760, 28, 480, 28);
+
+      // Barra amarilla de daño retrasado
+      ctx.fillStyle = '#f5c542';
+      ctx.fillRect(40, 28, 4.8 * p1.hpShow, 28);
+      ctx.fillRect(760 + (480 - 4.8 * p2.hpShow), 28, 4.8 * p2.hpShow, 28);
+
+      // Vida actual
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(40, 28, 4.8 * p1.hp, 28);
+      ctx.fillStyle = '#e63946';
+      ctx.fillRect(760 + (480 - 4.8 * p2.hp), 28, 4.8 * p2.hp, 28);
+
+      // Nombres y escenario
+      ctx.fillStyle = '#fff';
+      ctx.font = '800 20px Segoe UI, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`${p1.f.name}  ${'●'.repeat(p1Wins)}${'○'.repeat(2 - p1Wins)}`, 42, 82);
+      ctx.textAlign = 'right';
+      ctx.fillText(`${'○'.repeat(2 - p2Wins)}${'●'.repeat(p2Wins)}  ${p2.f.name}`, 1238, 82);
+
+      // Timer central
+      ctx.fillStyle = '#f5c542';
+      ctx.font = '900 44px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(roundTimer).padStart(2, '0'), 640, 56);
+      ctx.font = '600 15px Segoe UI, sans-serif';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(currentStage.name.toUpperCase(), 640, 80);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

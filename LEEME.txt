@@ -1,0 +1,31 @@
+KOMBATE ARGENTO - LEEME
+
+Archivo del juego en la raiz de misjuegos:
+- kombate_argento.html (para no pisar el index.html del Arcade)
+
+URL esperada en GitHub Pages:
+https://comunicacionmfgutierrez-sys.github.io/misjuegos/kombate_argento.html
+
+Retratos opcionales (si los subis, respeten minusculas y nombres exactos):
+- assets/portraits/maradona.png
+- assets/portraits/nomequemes.png
+- assets/portraits/messi.png
+- assets/portraits/viale.png
+- assets/portraits/samid.png
+- assets/portraits/moria.png
+- assets/portraits/susana.png
+- assets/portraits/enpedo.png
+- assets/portraits/boletero.png
+
+Si falta alguna imagen, el juego igual funciona mostrando color e iniciales.
+
+Controles (teclado):
+- Mover: A / D o flechas izquierda / derecha
+- Saltar: W o flecha arriba
+- Agacharse: S o flecha abajo
+- Pina: J | Patada: K | Especial: L | Bloquear: I
+- Musica: boton superior "MUSIC: ON/OFF"
+
+Consejos para GitHub Pages:
+- Respetar minusculas en carpetas y archivos (GitHub distingue mayusculas).
+- Tras subir cambios, esperar 1-2 minutos y recargar con Ctrl + F5.
