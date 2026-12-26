@@ -115,7 +115,6 @@
     .dlg-name { font-weight: 800; color: var(--gold); font-size: 0.85rem; margin-bottom: 2px; }
     .dlg-text { font-size: 0.92rem; color: var(--text); line-height: 1.25; }
 
-    /* Overlays adaptables a celular sin desbordar ni tapar la caja de diálogo */
     .overlay {
       position: absolute;
       inset: 0;
@@ -196,7 +195,6 @@
       overflow-wrap: anywhere;
     }
 
-    /* Ajuste para celulares en vertical */
     @media (max-width: 640px) {
       .arena-wrap.menu-open {
         aspect-ratio: auto;
@@ -268,6 +266,7 @@
     <div class="title">KOMBATE ARGENTO</div>
     <div style="display:flex; gap:6px; flex-wrap:wrap;">
       <a href="index.html" class="btn">ARCADE</a>
+      <button id="btnStage" class="btn">ESCENARIO</button>
       <button id="btnMusic" class="btn">♪ MÚSICA: OFF</button>
       <button id="btnMenu" class="btn">MENÚ</button>
     </div>
@@ -281,9 +280,11 @@
         <h1 class="overlay-title">KOMBATE ARGENTO</h1>
         <p class="overlay-sub">Elegí tu torre de dificultad</p>
         <div class="towers">
-          <button class="btn btn-primary" onclick="selectTower(0)">TORRE AMATEUR (4 peleas)</button>
-          <button class="btn btn-primary" onclick="selectTower(1)">TORRE PRIMERA A (6 peleas)</button>
-          <button class="btn btn-primary" onclick="selectTower(2)">TORRE MUNDIAL (8 peleas)</button>
+          <button class="btn btn-primary" onclick="selectTower(0)">1. TORRE BARRIAL (3 peleas • Fácil)</button>
+          <button class="btn btn-primary" onclick="selectTower(1)">2. TORRE AMATEUR (4 peleas • Normal)</button>
+          <button class="btn btn-primary" onclick="selectTower(2)">3. TORRE PRIMERA A (5 peleas • Difícil)</button>
+          <button class="btn btn-primary" onclick="selectTower(3)">4. TORRE MUNDIAL (6 peleas • Muy Difícil)</button>
+          <button class="btn btn-primary" onclick="selectTower(4)">5. TORRE LEYENDA (8 peleas • Dios)</button>
         </div>
       </div>
 
@@ -314,13 +315,14 @@
       <button class="pad-btn" data-act="punch">J PIÑA</button>
       <button class="pad-btn" data-act="kick">K PATADA</button>
       <button class="pad-btn" data-act="special" style="border-color:var(--gold); color:var(--gold);">L ESPECIAL</button>
+      <button class="pad-btn" id="btnFatality" data-act="fatality" style="border-color:#e63946; color:#ff6b6b; display:none;">F FATALITY</button>
       <button class="pad-btn" data-key="KeyI">I BLOQ</button>
     </div>
   </div>
 
   <div class="controls-hint">
     Teclado: <b>A/D</b> o <b>←/→</b> Mover &nbsp;|&nbsp; <b>W/↑</b> Saltar &nbsp;|&nbsp; <b>S/↓</b> Agacharse &nbsp;|&nbsp;
-    <b>J</b> Piña &nbsp;|&nbsp; <b>K</b> Patada &nbsp;|&nbsp; <b>L</b> Especial &nbsp;|&nbsp; <b>I</b> Bloquear
+    <b>J</b> Piña &nbsp;|&nbsp; <b>K</b> Patada &nbsp;|&nbsp; <b>L</b> Especial &nbsp;|&nbsp; <b>F</b> Fatality &nbsp;|&nbsp; <b>I</b> Bloquear
   </div>
 
   <script>
@@ -337,96 +339,158 @@
     ];
 
     const STAGES = [
-      { name: 'Shopping en Navidad', sky1: '#2b0f1e', sky2: '#6e1d2f', ground: '#3b2e35', accent: '#f5c542' },
-      { name: 'Parque Rivadavia', sky1: '#1d4e89', sky2: '#7bdff2', ground: '#2d6a4f', accent: '#52b788' },
-      { name: 'Cancha de Fútbol', sky1: '#0b132b', sky2: '#1c2541', ground: '#1b4332', accent: '#74c69d' },
-      { name: 'Estudio de TV', sky1: '#141428', sky2: '#2e294e', ground: '#22223b', accent: '#e63946' },
-      { name: 'El Obelisco', sky1: '#0f172a', sky2: '#334155', ground: '#1e293b', accent: '#38bdf8' },
-      { name: 'Calle Corrientes', sky1: '#1a1025', sky2: '#4c1d95', ground: '#1f1b24', accent: '#f472b6' },
-      { name: 'Purmamarca', sky1: '#e07a5f', sky2: '#f2cc8f', ground: '#8d5524', accent: '#c97b63' },
-      { name: 'Bariloche', sky1: '#1d3557', sky2: '#a8dadc', ground: '#dceefb', accent: '#457b9d' }
+      { name: 'Shopping en Navidad', bg: 'escenario_shopping.jpg', sky1: '#2b0f1e', sky2: '#6e1d2f', ground: '#3b2e35', accent: '#f5c542' },
+      { name: 'Parque Rivadavia', bg: 'escenario_parque.jpg', sky1: '#1d4e89', sky2: '#7bdff2', ground: '#2d6a4f', accent: '#52b788' },
+      { name: 'Cancha de Fútbol', bg: 'escenario_cancha.jpg', sky1: '#0b132b', sky2: '#1c2541', ground: '#1b4332', accent: '#74c69d' },
+      { name: 'Estudio de TV', bg: 'escenario_estudio.jpg', sky1: '#141428', sky2: '#2e294e', ground: '#22223b', accent: '#e63946' },
+      { name: 'El Obelisco', bg: 'escenario_obelisco.jpg', sky1: '#0f172a', sky2: '#334155', ground: '#1e293b', accent: '#38bdf8' },
+      { name: 'Calle Corrientes', bg: 'escenario_corrientes.jpg', sky1: '#1a1025', sky2: '#4c1d95', ground: '#1f1b24', accent: '#f472b6' },
+      { name: 'Purmamarca', bg: 'escenario_purmamarca.jpg', sky1: '#e07a5f', sky2: '#f2cc8f', ground: '#8d5524', accent: '#c97b63' },
+      { name: 'Bariloche', bg: 'escenario_bariloche.jpg', sky1: '#1d3557', sky2: '#a8dadc', ground: '#dceefb', accent: '#457b9d' }
     ];
 
-    const TOWERS = [4, 6, 8];
-    const SPECIAL_COOLDOWN = 1.0;
-
-    // Recorta automáticamente el fondo sólido de los PNG (usando el color de la esquina)
-    function makeTransparentPortrait(img) {
-      try {
-        const c = document.createElement('canvas');
-        const w = img.naturalWidth || img.width;
-        const h = img.naturalHeight || img.height;
-        if (!w || !h) return img;
-        c.width = w;
-        c.height = h;
-        const g = c.getContext('2d');
-        g.drawImage(img, 0, 0);
-        const data = g.getImageData(0, 0, w, h);
-        const d = data.data;
-        // Color de fondo tomado de la esquina superior izquierda
-        const br = d[0], bg = d[1], bb = d[2], ba = d[3];
-        if (ba > 20) {
-          const tol = 38;
-          for (let i = 0; i < d.length; i += 4) {
-            const dr = Math.abs(d[i] - br);
-            const dg = Math.abs(d[i + 1] - bg);
-            const db = Math.abs(d[i + 2] - bb);
-            if (dr < tol && dg < tol && db < tol) {
-              d[i + 3] = 0;
-            }
-          }
-          g.putImageData(data, 0, 0);
-        }
-        return c;
-      } catch (_) {
-        return img;
-      }
-    }
-
-    const imgCache = {};
-    function loadPortraitCandidate(id, paths, idx, cb) {
-      if (idx >= paths.length) { cb(null); return; }
+    const stageBgCache = {};
+    const stageBgErr = {};
+    function loadStageBg(s) {
+      if (stageBgCache[s.name]) return stageBgCache[s.name];
       const img = new Image();
-      img.onload = () => cb(makeTransparentPortrait(img));
-      img.onerror = () => loadPortraitCandidate(id, paths, idx + 1, cb);
-      img.src = paths[idx];
+      img.onload = () => { stageBgCache[s.name] = img; delete stageBgErr[s.name]; };
+      img.onerror = () => {
+        if (!img.dataset.triedZws) {
+          img.dataset.triedZws = '1';
+          img.src = '%E2%80%8B' + s.bg;
+        } else {
+          stageBgErr[s.name] = 'Error cargando: ' + s.bg;
+        }
+      };
+      img.src = s.bg;
+      return null;
     }
+    STAGES.forEach(loadStageBg);
+
+    const TOWERS = [
+      { name: 'TORRE BARRIAL', fights: 3, aiSpeed: 120, aggro: 0.014, blockChance: 0.08, specialChance: 0.08, dmgMult: 0.75 },
+      { name: 'TORRE AMATEUR', fights: 4, aiSpeed: 165, aggro: 0.022, blockChance: 0.16, specialChance: 0.14, dmgMult: 0.90 },
+      { name: 'TORRE PRIMERA A', fights: 5, aiSpeed: 215, aggro: 0.032, blockChance: 0.25, specialChance: 0.20, dmgMult: 1.05 },
+      { name: 'TORRE MUNDIAL', fights: 6, aiSpeed: 270, aggro: 0.045, blockChance: 0.34, specialChance: 0.28, dmgMult: 1.20 },
+      { name: 'TORRE LEYENDA', fights: 8, aiSpeed: 330, aggro: 0.062, blockChance: 0.45, specialChance: 0.38, dmgMult: 1.35 }
+    ];
+    const SPECIAL_COOLDOWN = 4.0;
+    let fatalityReady = false;
+    let flashAlpha = 0;
+
+    function makeTransparentPortrait(img) {
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      return c;
+    }
+
+    const portraitCache = {};
     function getPortraitImg(id) {
-      if (imgCache[id] !== undefined) return imgCache[id];
-      imgCache[id] = null;
-      loadPortraitCandidate(id, [`./${id}.png`, `assets/portraits/${id}.png`], 0, (img) => {
-        if (img) imgCache[id] = img;
-      });
+      if (portraitCache[id] !== undefined) return portraitCache[id];
+      portraitCache[id] = null;
+      const img = new Image();
+      img.onload = () => { portraitCache[id] = img; };
+      img.src = `${id}.png`;
       return null;
     }
 
-    function applyAvatarImg(el, fighter) {
-      if (!fighter) { el.style.background = '#222'; el.style.color = '#fff'; el.textContent = 'AR'; return; }
-      el.style.background = fighter.color;
-      el.style.color = '#111';
-      el.textContent = fighter.short;
+    const sheetCache = {};
+    function analyzeSheet(canvasImg) {
+      const w = canvasImg.width;
+      const h = canvasImg.height;
+      const g = canvasImg.getContext('2d');
+      const imgData = g.getImageData(0, 0, w, h).data;
+
+      const rowHasPx = new Uint8Array(h);
+      for (let y = 0; y < h; y++) {
+        let cnt = 0;
+        const off = y * w * 4;
+        for (let x = 0; x < w; x += 2) {
+          if (imgData[off + x * 4 + 3] > 24) {
+            cnt++;
+            if (cnt >= 3) break;
+          }
+        }
+        rowHasPx[y] = cnt >= 3 ? 1 : 0;
+      }
+
+      const rawBands = [];
+      let inBand = false, yStart = 0;
+      for (let y = 0; y < h; y++) {
+        if (rowHasPx[y] && !inBand) { inBand = true; yStart = y; }
+        else if (!rowHasPx[y] && inBand) {
+          inBand = false;
+          if (y - yStart >= Math.max(12, h * 0.03)) rawBands.push({ y0: yStart, y1: y });
+        }
+      }
+      if (inBand && h - yStart >= Math.max(12, h * 0.03)) rawBands.push({ y0: yStart, y1: h });
+
+      const bands = rawBands.length >= 2 ? rawBands : Array.from({ length: 7 }, (_, i) => ({
+        y0: Math.floor((i * h) / 7),
+        y1: Math.floor(((i + 1) * h) / 7)
+      }));
+
+      const rows = bands.map(b => {
+        const bh = b.y1 - b.y0;
+        const colHasPx = new Uint8Array(w);
+        for (let x = 0; x < w; x++) {
+          let cnt = 0;
+          for (let y = b.y0; y < b.y1; y += 2) {
+            if (imgData[(y * w + x) * 4 + 3] > 24) {
+              cnt++;
+              if (cnt >= 2) break;
+            }
+          }
+          colHasPx[x] = cnt >= 2 ? 1 : 0;
+        }
+
+        const frames = [];
+        let inFrame = false, xStart = 0, gap = 0;
+        const maxGap = Math.max(4, Math.floor(w * 0.008));
+        for (let x = 0; x < w; x++) {
+          if (colHasPx[x]) {
+            if (!inFrame) { inFrame = true; xStart = x; }
+            gap = 0;
+          } else if (inFrame) {
+            gap++;
+            if (gap > maxGap) {
+              const xEnd = x - gap + 1;
+              if (xEnd - xStart >= Math.max(12, w * 0.02)) {
+                frames.push({ x: xStart, y: b.y0, w: xEnd - xStart, h: bh });
+              }
+              inFrame = false;
+              gap = 0;
+            }
+          }
+        }
+        if (inFrame && w - xStart >= Math.max(12, w * 0.02)) {
+          frames.push({ x: xStart, y: b.y0, w: w - xStart, h: bh });
+        }
+        return frames;
+      });
+
+      return { img: canvasImg, rows };
+    }
+
+    function getSheet(id) {
+      if (sheetCache[id] !== undefined) return sheetCache[id];
+      sheetCache[id] = null;
       const img = new Image();
       img.onload = () => {
-        el.innerHTML = '';
-        img.style.width = '100%';
-        img.style.height = '100%';
-        img.style.objectFit = 'cover';
-        img.style.objectPosition = 'top center';
-        el.appendChild(img);
+        const clean = makeTransparentPortrait(img);
+        if (clean && clean.getContext) {
+          sheetCache[id] = analyzeSheet(clean);
+        }
       };
       img.onerror = () => {
-        const img2 = new Image();
-        img2.onload = () => {
-          el.innerHTML = '';
-          img2.style.width = '100%';
-          img2.style.height = '100%';
-          img2.style.objectFit = 'cover';
-          img2.style.objectPosition = 'top center';
-          el.appendChild(img2);
-        };
-        img2.src = `assets/portraits/${fighter.id}.png`;
+        console.warn('No se encontró el spritesheet:', `${id}_sheet.png`);
       };
-      img.src = `./${fighter.id}.png`;
+      img.src = `${id}_sheet.png`;
+      return null;
     }
 
     let audioCtx = null, musicTimer = null, musicOn = false, stepIdx = 0;
@@ -477,6 +541,7 @@
     let state = 'menu';
     let towerQueue = [];
     let fightIndex = 0;
+    let stageIdx = 0;
     let currentStage = STAGES[0];
     let roundNum = 1, p1Wins = 0, p2Wins = 0;
     let bannerText = '', bannerTimer = 0;
@@ -495,9 +560,29 @@
       applyAvatarImg(document.getElementById('dlgAvatar'), fighter);
     }
 
+    function applyAvatarImg(el, fighter) {
+      if (!el) return;
+      el.innerHTML = '';
+      if (!fighter) {
+        el.style.background = '#222';
+        el.textContent = 'AR';
+        return;
+      }
+      el.style.background = fighter.color;
+      el.textContent = fighter.short;
+      const img = new Image();
+      img.alt = fighter.name;
+      img.onload = () => {
+        el.innerHTML = '';
+        el.appendChild(img);
+      };
+      img.src = `${fighter.id}.png`;
+    }
+
     function createUnit(f, x, facing) {
       getPortraitImg(f.id);
-      return { f, x, y: 0, vy: 0, facing, hp: 100, hpShow: 100, crouch: false, block: false, attackTimer: 0, attackType: '', hitDone: false, hurtTimer: 0, specialCd: 0 };
+      getSheet(f.id);
+      return { f, x, y: 0, vy: 0, facing, hp: 100, hpShow: 100, crouch: false, block: false, attackTimer: 0, attackType: '', hitDone: false, hurtTimer: 0, specialCd: 0, animTime: 0, isMoving: false };
     }
 
     const rosterGrid = document.getElementById('rosterGrid');
@@ -544,12 +629,20 @@
       setDialogue(null, 'Elegí una torre de dificultad y tu personaje para empezar.');
     };
 
+    document.getElementById('btnStage').onclick = () => {
+      stageIdx = (stageIdx + 1) % STAGES.length;
+      currentStage = STAGES[stageIdx];
+      loadStageBg(currentStage);
+      setDialogue(null, `Escenario: ${currentStage.name}`);
+    };
+
     document.getElementById('btnStartFight').onclick = () => {
       ensureAudio();
-      const count = TOWERS[selectedTower];
+      const tower = TOWERS[selectedTower];
       const pool = FIGHTERS.filter((_, i) => i !== selectedFighterIdx).sort(() => Math.random() - 0.5);
-      towerQueue = pool.slice(0, count);
+      towerQueue = pool.slice(0, tower.fights);
       fightIndex = 0;
+      stageIdx = Math.floor(Math.random() * STAGES.length);
       document.getElementById('selectScreen').classList.add('hidden');
       arenaWrap.classList.remove('menu-open');
       startMatch();
@@ -557,7 +650,7 @@
 
     function startMatch() {
       p1Wins = 0; p2Wins = 0; roundNum = 1;
-      currentStage = STAGES[fightIndex % STAGES.length];
+      currentStage = STAGES[(stageIdx + fightIndex) % STAGES.length];
       startRound();
     }
 
@@ -570,6 +663,10 @@
       effects = [];
       particles = [];
       shakeTime = 0;
+      fatalityReady = false;
+      flashAlpha = 0;
+      const btnFat = document.getElementById('btnFatality');
+      if (btnFat) btnFat.style.display = 'none';
       roundTimer = 99; timerAcc = 0; state = 'fight';
       bannerText = (p1Wins === 1 && p2Wins === 1) ? 'FINAL ROUND' : `ROUND ${roundNum}`;
       bannerTimer = 1.6;
@@ -582,6 +679,7 @@
         if (e.code === 'KeyJ') triggerAttack(p1, 'punch');
         if (e.code === 'KeyK') triggerAttack(p1, 'kick');
         if (e.code === 'KeyL') triggerAttack(p1, 'special');
+        if (e.code === 'KeyF') triggerFatality();
       }
     });
     window.addEventListener('keyup', e => { keys[e.code] = false; });
@@ -598,9 +696,44 @@
     document.querySelectorAll('.pad-btn[data-act]').forEach(btn => {
       btn.addEventListener('pointerdown', e => {
         e.preventDefault();
-        if (state === 'fight') triggerAttack(p1, btn.dataset.act);
+        if (state === 'fight') {
+          if (btn.dataset.act === 'fatality') triggerFatality();
+          else triggerAttack(p1, btn.dataset.act);
+        }
       });
     });
+
+    function triggerFatality() {
+      if (!fatalityReady || state !== 'fight' || !p1 || !p2) return;
+      fatalityReady = false;
+      const btnFat = document.getElementById('btnFatality');
+      if (btnFat) btnFat.style.display = 'none';
+
+      p2.hp = 0;
+      p2.hurtTimer = 1.2;
+      flashAlpha = 0.95;
+      shakeTime = 0.7;
+      shakeMag = 18;
+      bannerText = 'FATALITY!';
+      bannerTimer = 2.4;
+      setDialogue(p1.f, `¡FATALITY ARGENTO! ${p1.f.special} — ${p1.f.quotes[0]}`);
+      playTone(85, 0.55, 'sawtooth', 0.14);
+      playTone(55, 0.7, 'square', 0.10);
+
+      for (let i = 0; i < 4; i++) {
+        effects.push({
+          x: p2.x,
+          y: 560 + p2.y,
+          r: 20 + i * 25,
+          maxR: 260 + i * 60,
+          color: i % 2 === 0 ? '#e63946' : '#f5c542',
+          life: 0.7 + i * 0.12,
+          maxLife: 0.7 + i * 0.12
+        });
+      }
+      spawnSparks(p2.x, 560 + p2.y, '#e63946', 40);
+      spawnSparks(p2.x, 560 + p2.y, '#f5c542', 30);
+    }
 
     function triggerAttack(u, type) {
       if (!u || u.attackTimer > 0 || u.hurtTimer > 0) return;
@@ -610,29 +743,32 @@
       u.hitDone = false;
       if (type === 'special') {
         u.specialCd = SPECIAL_COOLDOWN;
+        flashAlpha = Math.max(flashAlpha, 0.28);
         setDialogue(u.f, `¡${u.f.special}! — ${u.f.quotes[0]}`);
-        playTone(620, 0.2, 'sawtooth', 0.08);
-        // Lanza un proyectil/onda visible con el color del personaje
+        playTone(620, 0.22, 'sawtooth', 0.09);
+        playTone(310, 0.28, 'triangle', 0.06);
         projectiles.push({
           owner: u,
-          x: u.x + u.facing * 52,
-          y: 470 + u.y,
-          vx: u.facing * 680,
+          x: u.x + u.facing * 56,
+          y: 580 + u.y,
+          vx: u.facing * 760,
           color: u.f.color,
           accent: u.f.accent,
           label: u.f.special,
-          radius: 26,
-          life: 1.4
+          radius: 30,
+          life: 1.5,
+          trail: []
         });
         effects.push({
           x: u.x,
-          y: 470 + u.y,
-          r: 22,
-          maxR: 110,
+          y: 580 + u.y,
+          r: 20,
+          maxR: 150,
           color: u.f.accent,
-          life: 0.32,
-          maxLife: 0.32
+          life: 0.38,
+          maxLife: 0.38
         });
+        spawnSparks(u.x + u.facing * 40, 580 + u.y, u.f.accent, 14);
       } else {
         playTone(type === 'kick' ? 180 : 260, 0.08, 'square', 0.05);
       }
@@ -670,23 +806,43 @@
       let move = 0;
       if (keys['KeyA'] || keys['ArrowLeft']) move -= 1;
       if (keys['KeyD'] || keys['ArrowRight']) move += 1;
-      if (!p1.crouch && p1.attackTimer <= 0 && p1.hurtTimer <= 0) p1.x += move * 320 * dt;
+      p1.isMoving = move !== 0 && !p1.crouch && p1.attackTimer <= 0 && p1.hurtTimer <= 0;
+      if (p1.isMoving) p1.x += move * 320 * dt;
       if ((keys['KeyW'] || keys['ArrowUp']) && p1.y === 0) p1.vy = -650;
 
       const dist = p2.x - p1.x;
-      const aiSpeed = 150 + selectedTower * 55;
+      const tower = TOWERS[selectedTower];
+      const aiSpeed = tower.aiSpeed;
       p2.block = false; p2.crouch = false;
+      p2.isMoving = false;
       if (p2.attackTimer <= 0 && p2.hurtTimer <= 0) {
-        if (Math.abs(dist) > 125) p2.x -= Math.sign(dist) * aiSpeed * dt;
-        else if (Math.random() < (0.02 + selectedTower * 0.015)) {
+        if (Math.abs(dist) > 125) {
+          p2.x -= Math.sign(dist) * aiSpeed * dt;
+          p2.isMoving = true;
+        } else if (p1.attackTimer > 0 && Math.random() < tower.blockChance) {
+          p2.block = true;
+        } else if (Math.random() < tower.aggro) {
           const r = Math.random();
-          if (r < 0.15 && p2.specialCd <= 0) triggerAttack(p2, 'special');
-          else if (r < 0.55) triggerAttack(p2, 'kick');
+          if (r < tower.specialChance && p2.specialCd <= 0) triggerAttack(p2, 'special');
+          else if (r < 0.58) triggerAttack(p2, 'kick');
           else triggerAttack(p2, 'punch');
         }
       }
 
+      // Habilitar botón de Fatality cuando el rival tiene poca vida
+      const canFatality = p2.hp > 0 && p2.hp <= 28;
+      if (canFatality !== fatalityReady) {
+        fatalityReady = canFatality;
+        const btnFat = document.getElementById('btnFatality');
+        if (btnFat) btnFat.style.display = fatalityReady ? 'inline-flex' : 'none';
+        if (fatalityReady) {
+          bannerText = '¡FINISH HIM! (F)';
+          bannerTimer = 1.4;
+        }
+      }
+
       [p1, p2].forEach(u => {
+        u.animTime += dt;
         u.vy += 1700 * dt; u.y += u.vy * dt;
         if (u.y > 0) { u.y = 0; u.vy = 0; }
         u.x = Math.max(70, Math.min(1210, u.x));
@@ -702,32 +858,47 @@
       checkHit(p1, p2);
       checkHit(p2, p1);
 
-      // Actualizar proyectiles de poderes especiales
       for (let i = projectiles.length - 1; i >= 0; i--) {
         const pr = projectiles[i];
+        pr.trail.push({ x: pr.x, y: pr.y, r: pr.radius });
+        if (pr.trail.length > 10) pr.trail.shift();
         pr.x += pr.vx * dt;
         pr.life -= dt;
+        if (Math.random() < 0.7) {
+          particles.push({
+            x: pr.x + (Math.random() - 0.5) * 20,
+            y: pr.y + (Math.random() - 0.5) * 20,
+            vx: -Math.sign(pr.vx) * (40 + Math.random() * 120),
+            vy: (Math.random() - 0.5) * 140,
+            r: 3 + Math.random() * 4,
+            color: Math.random() < 0.5 ? pr.color : '#f5c542',
+            life: 0.25,
+            maxLife: 0.25
+          });
+        }
         const def = pr.owner === p1 ? p2 : p1;
-        const hitX = Math.abs(pr.x - def.x) < 58;
-        const hitY = Math.abs(pr.y - (490 + def.y)) < 95;
+        const hitX = Math.abs(pr.x - def.x) < 62;
+        const hitY = Math.abs(pr.y - (605 + def.y)) < 98;
         if (hitX && hitY) {
-          let dmg = def.block ? 6 : 22;
+          let dmg = def.block ? 6 : Math.round(22 * (pr.owner === p2 ? TOWERS[selectedTower].dmgMult : 1));
           def.hp = Math.max(0, def.hp - dmg);
-        def.hurtTimer = 0.28;
-        def.x += Math.sign(pr.vx) * 42;
-        shakeTime = 0.22;
-        shakeMag = 10;
-        spawnSparks(def.x, 470 + def.y, '#f5c542', 14);
-        effects.push({
-          x: def.x,
-          y: 470 + def.y,
-          r: 18,
-          maxR: 130,
-          color: '#f5c542',
-          life: 0.36,
-          maxLife: 0.36
-        });
-          playTone(95, 0.14, 'sawtooth', 0.1);
+          def.hurtTimer = 0.30;
+          def.x += Math.sign(pr.vx) * 48;
+          flashAlpha = Math.max(flashAlpha, 0.35);
+          shakeTime = 0.26;
+          shakeMag = 12;
+          spawnSparks(def.x, 580 + def.y, '#f5c542', 22);
+          spawnSparks(def.x, 580 + def.y, pr.color, 14);
+          effects.push({
+            x: def.x,
+            y: 580 + def.y,
+            r: 18,
+            maxR: 165,
+            color: '#f5c542',
+            life: 0.42,
+            maxLife: 0.42
+          });
+          playTone(95, 0.16, 'sawtooth', 0.11);
           projectiles.splice(i, 1);
           continue;
         }
@@ -736,42 +907,34 @@
         }
       }
 
-      // Actualizar ondas/explosiones
-      for (let i = effects.length - 1; i >= 0; i--) {
-        const ef = effects[i];
-        ef.life -= dt;
-        ef.r += ((ef.maxR - ef.r) * Math.min(1, dt * 10));
-        if (ef.life <= 0) effects.splice(i, 1);
-      }
-
-      // Actualizar partículas y screen shake
-      if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const pt = particles[i];
-        pt.x += pt.vx * dt;
-        pt.y += pt.vy * dt;
-        pt.vy += 900 * dt;
-        pt.life -= dt;
-        if (pt.life <= 0) particles.splice(i, 1);
-      }
-
+      if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.8);
       if (p1.hp <= 0 || p2.hp <= 0 || roundTimer <= 0) {
-        if (p1.hp >= p2.hp) { p1Wins++; bannerText = `${p1.f.name.toUpperCase()} GANA`; }
+        if (p1.hp >= p2.hp) { p1Wins++; if (bannerText !== 'FATALITY!') bannerText = `${p1.f.name.toUpperCase()} GANA`; }
         else { p2Wins++; bannerText = `${p2.f.name.toUpperCase()} GANA`; }
         bannerTimer = 2.0;
+        fatalityReady = false;
+        const btnFat = document.getElementById('btnFatality');
+        if (btnFat) btnFat.style.display = 'none';
         state = 'roundEnd';
         roundTimeout = setTimeout(() => {
           if (p1Wins >= 2) {
             fightIndex++;
             if (fightIndex >= towerQueue.length) {
               bannerText = '¡CAMPEÓN ARGENTO!';
-              setDialogue(p1.f, '¡Ganaste la torre completa! ' + p1.f.quotes[0]);
+              setDialogue(p1.f, '¡Ganaste la ' + TOWERS[selectedTower].name + '! ' + p1.f.quotes[0]);
               state = 'matchEnd';
             } else startMatch();
           } else if (p2Wins >= 2) {
-            bannerText = 'FIN DEL COMBATE';
+            bannerText = 'DERROTA';
             setDialogue(p2.f, p2.f.quotes[0]);
             state = 'matchEnd';
+            roundTimeout = setTimeout(() => {
+              state = 'menu';
+              document.getElementById('menuScreen').classList.remove('hidden');
+              document.getElementById('selectScreen').classList.add('hidden');
+              arenaWrap.classList.add('menu-open');
+              setDialogue(null, 'Perdiste la pelea. ¡Volvé a elegir tu torre y reintentá!');
+            }, 2200);
           } else { roundNum++; startRound(); }
         }, 2000);
       }
@@ -783,13 +946,14 @@
       if (Math.abs(att.x - def.x) <= range && Math.abs(att.y - def.y) < 120) {
         att.hitDone = true;
         let dmg = att.attackType === 'kick' ? 11 : 7;
+        if (att === p2) dmg = Math.round(dmg * TOWERS[selectedTower].dmgMult);
         if (def.block) dmg = Math.ceil(dmg * 0.25);
         def.hp = Math.max(0, def.hp - dmg);
         def.hurtTimer = 0.2;
         def.x += att.facing * 26;
         shakeTime = 0.1;
         shakeMag = att.attackType === 'kick' ? 6 : 4;
-        spawnSparks((att.x + def.x) / 2, 480 + def.y, att.f.accent, 8);
+        spawnSparks((att.x + def.x) / 2, 595 + def.y, att.f.accent, 8);
         playTone(110, 0.09, 'triangle', 0.08);
       }
     }
@@ -813,33 +977,32 @@
     function draw() {
       ctx.save();
       if (shakeTime > 0) {
-        const sx = (Math.random() - 0.5) * 2 * shakeMag;
-        const sy = (Math.random() - 0.5) * 2 * shakeMag;
-        ctx.translate(sx, sy);
+        const dx = (Math.random() - 0.5) * shakeMag * 2;
+        const dy = (Math.random() - 0.5) * shakeMag * 2;
+        ctx.translate(dx, dy);
       }
+      const bgImg = stageBgCache[currentStage.name];
+      if (bgImg) {
+        ctx.drawImage(bgImg, 0, 0, 1280, 720);
+      } else {
+        const g = ctx.createLinearGradient(0, 0, 0, 720);
+        g.addColorStop(0, currentStage.sky1);
+        g.addColorStop(0.75, currentStage.sky2);
+        g.addColorStop(0.75, currentStage.ground);
+        g.addColorStop(1, '#0c0c12');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 1280, 720);
 
-      const g = ctx.createLinearGradient(0, 0, 0, 720);
-      g.addColorStop(0, currentStage.sky1);
-      g.addColorStop(0.75, currentStage.sky2);
-      g.addColorStop(0.75, currentStage.ground);
-      g.addColorStop(1, '#0c0c12');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 1280, 720);
+        drawStageArt(currentStage.name);
 
-      drawStageArt(currentStage.name);
-
-      // Piso con perspectiva sutil
-      ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      ctx.fillRect(0, 540, 1280, 180);
-      ctx.fillStyle = currentStage.accent;
-      ctx.fillRect(0, 540, 1280, 4);
-      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-      ctx.lineWidth = 2;
-      for (let i = -3; i <= 3; i++) {
-        ctx.beginPath();
-        ctx.moveTo(640 + i * 110, 544);
-        ctx.lineTo(640 + i * 280, 720);
-        ctx.stroke();
+        if (stageBgErr[currentStage.name]) {
+          ctx.fillStyle = 'rgba(0,0,0,0.85)';
+          ctx.fillRect(20, 110, 620, 36);
+          ctx.fillStyle = '#ff6b6b';
+          ctx.font = 'bold 16px sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(stageBgErr[currentStage.name] + ' (revisá extensión/mayúsculas)', 32, 134);
+        }
       }
 
       if (p1 && p2) {
@@ -852,454 +1015,41 @@
       if (bannerTimer > 0 && bannerText) {
         ctx.fillStyle = 'rgba(0,0,0,0.62)';
         ctx.fillRect(0, 290, 1280, 110);
-        ctx.fillStyle = '#f5c542';
+        ctx.fillStyle = bannerText === 'FATALITY!' ? '#e63946' : '#f5c542';
         ctx.font = '900 58px Segoe UI, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(bannerText, 640, 365);
+      }
+
+      if (flashAlpha > 0) {
+        ctx.fillStyle = `rgba(255,255,255,${flashAlpha.toFixed(2)})`;
+        ctx.fillRect(0, 0, 1280, 720);
       }
       ctx.restore();
     }
 
     function drawStageArt(name) {
+      const t = performance.now() / 1000;
       ctx.save();
       if (name === 'Shopping en Navidad') {
-        // Vidrieras iluminadas
-        ctx.fillStyle = 'rgba(255, 220, 140, 0.16)';
+        ctx.fillStyle = 'rgba(20, 8, 16, 0.55)';
+        ctx.fillRect(0, 0, 1280, 160);
         for (let i = 0; i < 6; i++) {
-          ctx.fillRect(40 + i * 210, 310, 160, 230);
-        }
-        // Árbol de Navidad central
-        ctx.fillStyle = '#1b5e20';
-        ctx.beginPath(); ctx.moveTo(640, 150); ctx.lineTo(540, 540); ctx.lineTo(740, 540); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#f5c542';
-        ctx.beginPath(); ctx.arc(640, 150, 16, 0, Math.PI * 2); ctx.fill();
-        // Guirnaldas / luces
-        const colors = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4'];
-        for (let i = 0; i < 18; i++) {
-          ctx.fillStyle = colors[i % colors.length];
-          ctx.beginPath();
-          ctx.arc(570 + ((i * 37) % 140), 220 + ((i * 29) % 280), 5, 0, Math.PI * 2);
+          const x = 36 + i * 206;
+          ctx.fillStyle = 'rgba(255, 224, 150, 0.32)';
+          roundRectPath(x, 295, 168, 245, 8);
           ctx.fill();
         }
       } else if (name === 'Parque Rivadavia') {
-        // Árboles y copas
-        for (let i = 0; i < 7; i++) {
-          const x = 90 + i * 185;
-          ctx.fillStyle = '#3e2723';
-          ctx.fillRect(x - 10, 410, 20, 130);
-          ctx.fillStyle = i % 2 === 0 ? '#2d6a4f' : '#40916c';
-          ctx.beginPath(); ctx.arc(x, 380, 62, 0, Math.PI * 2); ctx.fill();
-        }
-        // Sendero de piedra
-        ctx.fillStyle = 'rgba(215, 204, 200, 0.35)';
-        ctx.fillRect(0, 555, 1280, 55);
-      } else if (name === 'Cancha de Fútbol') {
-        // Tribunas
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
-        ctx.fillRect(0, 250, 1280, 290);
-        // Reflectores
-        ctx.fillStyle = '#e2e8f0';
-        ctx.fillRect(140, 120, 16, 200);
-        ctx.fillRect(1124, 120, 16, 200);
-        ctx.fillStyle = 'rgba(255,255,220,0.9)';
-        ctx.fillRect(115, 100, 66, 32);
-        ctx.fillRect(1099, 100, 66, 32);
-        // Líneas de campo
-        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-        ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(640, 540); ctx.lineTo(640, 720); ctx.stroke();
-        ctx.beginPath(); ctx.ellipse(640, 610, 110, 28, 0, 0, Math.PI * 2); ctx.stroke();
-      } else if (name === 'Estudio de TV') {
-        // Pantallas y luces de estudio
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
-        ctx.fillRect(140, 210, 280, 160);
-        ctx.fillRect(860, 210, 280, 160);
-        ctx.fillStyle = 'rgba(230, 57, 70, 0.25)';
-        ctx.fillRect(490, 180, 300, 190);
-        // Escritorio central de fondo
-        ctx.fillStyle = '#1f2937';
-        ctx.fillRect(470, 460, 340, 80);
-      } else if (name === 'El Obelisco') {
-        // Edificios
-        ctx.fillStyle = '#0f172a';
-        const blds = [
-          [40, 240, 130], [200, 190, 110], [360, 280, 140],
-          [780, 260, 140], [950, 200, 120], [1100, 250, 140]
-        ];
-        blds.forEach(([bx, by, bw]) => ctx.fillRect(bx, by, bw, 540 - by));
-        // Obelisco central
-        ctx.fillStyle = '#e2e8f0';
-        ctx.beginPath();
-        ctx.moveTo(640, 80);
-        ctx.lineTo(668, 120);
-        ctx.lineTo(676, 540);
-        ctx.lineTo(604, 540);
-        ctx.lineTo(612, 120);
-        ctx.closePath();
-        ctx.fill();
-      } else if (name === 'Calle Corrientes') {
-        // Marquesinas luminosas
-        ctx.fillStyle = '#111827';
-        ctx.fillRect(0, 220, 1280, 320);
-        const marquees = [
-          { x: 70, y: 260, w: 240, h: 70, c: '#f472b6' },
-          { x: 380, y: 240, w: 220, h: 65, c: '#f5c542' },
-          { x: 690, y: 255, w: 230, h: 68, c: '#38bdf8' },
-          { x: 980, y: 270, w: 230, h: 64, c: '#a78bfa' }
-        ];
-        marquees.forEach(m => {
-          ctx.fillStyle = m.c;
-          ctx.globalAlpha = 0.78;
-          ctx.fillRect(m.x, m.y, m.w, m.h);
-          ctx.globalAlpha = 1;
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        [[210, 110, 58], [260, 100, 72], [880, 130, 62]].forEach(([x, y, r]) => {
+          ctx.beginPath(); ctx.arc(x + Math.sin(t * 0.25 + x) * 10, y, r, 0, Math.PI * 2); ctx.fill();
         });
-      } else if (name === 'Purmamarca') {
-        // Cerro de los Siete Colores
-        const layers = [
-          { y: 250, c: '#c97b63' },
-          { y: 310, c: '#a84e3d' },
-          { y: 365, c: '#e09f3e' },
-          { y: 420, c: '#6b705c' },
-          { y: 470, c: '#8d5524' }
-        ];
-        layers.forEach((l, i) => {
-          ctx.fillStyle = l.c;
-          ctx.beginPath();
-          ctx.moveTo(0, 540);
-          ctx.lineTo(0, l.y + 40);
-          ctx.quadraticCurveTo(320, l.y - 30 - i * 5, 640, l.y + 20);
-          ctx.quadraticCurveTo(960, l.y - 45, 1280, l.y + 30);
-          ctx.lineTo(1280, 540);
-          ctx.closePath();
-          ctx.fill();
-        });
-      } else if (name === 'Bariloche') {
-        // Montañas nevadas
-        ctx.fillStyle = '#334e68';
-        ctx.beginPath();
-        ctx.moveTo(0, 540); ctx.lineTo(240, 210); ctx.lineTo(520, 420);
-        ctx.lineTo(820, 170); ctx.lineTo(1120, 390); ctx.lineTo(1280, 240);
-        ctx.lineTo(1280, 540); ctx.closePath(); ctx.fill();
-        // Nieve en picos
-        ctx.fillStyle = '#f0f4f8';
-        ctx.beginPath();
-        ctx.moveTo(240, 210); ctx.lineTo(185, 290); ctx.lineTo(295, 290); ctx.closePath(); ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(820, 170); ctx.lineTo(750, 265); ctx.lineTo(890, 265); ctx.closePath(); ctx.fill();
-        // Lago Nahuel Huapi
-        ctx.fillStyle = 'rgba(72, 149, 239, 0.45)';
-        ctx.fillRect(0, 480, 1280, 60);
       }
-      ctx.restore();
-    }
-
-    function drawUnit(u) {
-      const now = performance.now() / 1000;
-      const groundY = 610 + u.y;
-      const scaleH = u.f.h * (u.crouch ? 0.72 : 1);
-      const wScale = u.f.w;
-      const isF = !!u.f.isFemale;
-      const skin = '#f1c2a0';
-      const darkOutline = 'rgba(16, 16, 24, 0.78)';
-      const breathe = Math.sin(now * 4 + (u === p1 ? 0 : 1.7)) * 3;
-      const img = getPortraitImg(u.f.id);
-
-      // Sombra en el piso
-      ctx.fillStyle = 'rgba(0,0,0,0.42)';
-      ctx.beginPath();
-      ctx.ellipse(u.x, 616, 56 * wScale, 14, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.save();
-      ctx.translate(u.x, groundY);
-      ctx.scale(u.facing, 1);
-
-      // Función auxiliar para dibujar extremidades con forma anatómica suavizada (degradado + contorno fino)
-      function drawLimb(x1, y1, x2, y2, thickness, fill) {
-        const ang = Math.atan2(y2 - y1, x2 - x1);
-        const len = Math.hypot(x2 - x1, y2 - y1);
-        ctx.save();
-        ctx.translate(x1, y1);
-        ctx.rotate(ang);
-        ctx.fillStyle = fill;
-        ctx.strokeStyle = 'rgba(16, 16, 24, 0.72)';
-        ctx.lineWidth = 2.4;
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-        roundRectPath(-thickness * 0.48, -thickness / 2, len + thickness * 0.96, thickness, thickness / 2);
-        ctx.fill();
-        ctx.stroke();
-        // Sombreado suave para dar volumen redondeado
-        const grad = ctx.createLinearGradient(0, -thickness / 2, 0, thickness / 2);
-        grad.addColorStop(0, 'rgba(255,255,255,0.22)');
-        grad.addColorStop(0.5, 'rgba(255,255,255,0)');
-        grad.addColorStop(1, 'rgba(0,0,0,0.2)');
-        ctx.fillStyle = grad;
-        roundRectPath(-thickness * 0.42, -thickness * 0.46, len + thickness * 0.84, thickness * 0.92, thickness * 0.46);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      const hipY = -102 * scaleH;
-      const shoulderY = hipY - 96 * scaleH + breathe;
-      const walkSwing = (u.y === 0 && Math.abs(u.x - 640) >= 0) ? Math.sin(now * 10 + (u === p1 ? 0 : 1.5)) * 10 : 0;
-
-      // Colores de pantalón / piernas según el traje de cada personaje
-      const id = u.f.id;
-      const isEnPedo = id === 'enpedo';
-      const isMoria = id === 'moria';
-      const isSusana = id === 'susana';
-      const isJersey = id === 'maradona' || id === 'messi';
-
-      let legFillBack = '#1d2438';
-      let legFillFront = '#28324c';
-      if (isF) {
-        legFillBack = isEnPedo ? '#274775' : skin;
-        legFillFront = isEnPedo ? '#31588f' : skin;
-      } else if (id === 'viale') {
-        legFillBack = '#b5a382';
-        legFillFront = '#c9b796';
-      } else if (id === 'samid') {
-        legFillBack = '#2b2d3c';
-        legFillFront = '#383b4e';
-      } else if (isJersey) {
-        legFillBack = '#141926';
-        legFillFront = '#1e2538';
-      }
-
-      // Pierna trasera (muslo + pantorrilla + calzado)
-      const isKick = u.attackTimer > 0 && u.attackType === 'kick';
-      const legThigh = isF ? 23 * wScale : 29 * wScale;
-      const legCalf = isF ? 17 * wScale : 22 * wScale;
-
-      drawLimb(-14 * wScale, hipY, -24 * wScale - walkSwing * 0.5, -52 * scaleH, legThigh, legFillBack);
-      drawLimb(-24 * wScale - walkSwing * 0.5, -52 * scaleH, -30 * wScale, -12, legCalf, legFillBack);
-      ctx.fillStyle = isF ? u.f.accent : '#141822'; ctx.strokeStyle = 'rgba(16,16,24,0.75)'; ctx.lineWidth = 2.4;
-      roundRectPath(-40 * wScale, -14, isF ? 36 * wScale : 44 * wScale, 14, 7); ctx.fill(); ctx.stroke();
-
-      // Pierna delantera (se extiende al patear)
-      const kickX = isKick ? 86 * wScale : 24 * wScale + walkSwing * 0.5;
-      const kickY = isKick ? hipY + 12 : -52 * scaleH;
-      drawLimb(12 * wScale, hipY, isKick ? 46 * wScale : 20 * wScale + walkSwing * 0.4, isKick ? hipY + 4 : -52 * scaleH, isF ? 24 * wScale : 30 * wScale, legFillFront);
-      drawLimb(isKick ? 46 * wScale : 20 * wScale + walkSwing * 0.4, isKick ? hipY + 4 : -52 * scaleH, kickX, isKick ? kickY : -12, isF ? 18 * wScale : 24 * wScale, legFillFront);
-      ctx.fillStyle = u.f.accent; ctx.strokeStyle = 'rgba(16,16,24,0.75)'; ctx.lineWidth = 2.4;
-      roundRectPath(kickX - 10, (isKick ? kickY : -14), isF ? 38 * wScale : 46 * wScale, 14, 7); ctx.fill(); ctx.stroke();
-
-      // Torso con trajes diferenciados y contornos más suaves
-      ctx.save();
-      const baseTop = u.hurtTimer > 0 ? '#ff6b6b' : (isEnPedo ? '#f4f6f8' : (isSusana ? '#f5a8c8' : u.f.color));
-      ctx.fillStyle = baseTop;
-      ctx.strokeStyle = 'rgba(16, 16, 24, 0.72)';
-      ctx.lineWidth = 2.8;
-      ctx.lineJoin = 'round';
-
-      if (isF) {
-        const waistY = shoulderY + (hipY - shoulderY) * 0.56;
-        const skirtY = isMoria ? hipY + 56 * scaleH : (isSusana ? hipY + 34 * scaleH : hipY + 6 * scaleH);
-        ctx.beginPath();
-        ctx.moveTo(-27 * wScale, shoulderY + 4);
-        ctx.quadraticCurveTo(0, shoulderY - 8, 27 * wScale, shoulderY + 4);
-        ctx.bezierCurveTo(36 * wScale, shoulderY + 22, 17 * wScale, waistY - 4, 16 * wScale, waistY);
-        ctx.bezierCurveTo(17 * wScale, waistY + 12, 38 * wScale, hipY - 6, isMoria ? 39 * wScale : 34 * wScale, skirtY);
-        ctx.quadraticCurveTo(0, skirtY + (isMoria ? 14 : 8), isMoria ? -39 * wScale : -34 * wScale, skirtY);
-        ctx.bezierCurveTo(-38 * wScale, hipY - 6, -17 * wScale, waistY + 12, -16 * wScale, waistY);
-        ctx.bezierCurveTo(-17 * wScale, waistY - 4, -36 * wScale, shoulderY + 22, -27 * wScale, shoulderY + 4);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Sombreado redondeado suave en silueta femenina
-        const fg = ctx.createLinearGradient(-34 * wScale, 0, 34 * wScale, 0);
-        fg.addColorStop(0, 'rgba(0,0,0,0.18)');
-        fg.addColorStop(0.42, 'rgba(255,255,255,0.16)');
-        fg.addColorStop(1, 'rgba(0,0,0,0.12)');
-        ctx.fillStyle = fg;
-        ctx.fill();
-
-        if (isMoria) {
-          // Tajo lateral y brillo de vestido de gala
-          ctx.strokeStyle = skin;
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.moveTo(12 * wScale, hipY + 12);
-          ctx.lineTo(18 * wScale, skirtY + 2);
-          ctx.stroke();
-        } else if (isSusana) {
-          // Solapa de blazer rosa y pollera tubo
-          ctx.fillStyle = '#f8d2e2';
-          roundRectPath(-30 * wScale, shoulderY + 2, 60 * wScale, (waistY - shoulderY) + 12, 12);
-          ctx.fill();
-          ctx.strokeStyle = '#d47ea3';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(0, shoulderY + 4);
-          ctx.lineTo(0, waistY + 10);
-          ctx.stroke();
-        } else if (isEnPedo) {
-          // Cuello en V de remera blanca + cinturón fino
-          ctx.fillStyle = skin;
-          ctx.beginPath();
-          ctx.moveTo(-10 * wScale, shoulderY);
-          ctx.lineTo(0, shoulderY + 18);
-          ctx.lineTo(10 * wScale, shoulderY);
-          ctx.closePath();
-          ctx.fill();
-          ctx.fillStyle = '#1b1d28';
-          roundRectPath(-18 * wScale, waistY + 12, 36 * wScale, 7, 3);
-          ctx.fill();
-        }
-      } else {
-        ctx.beginPath();
-        ctx.moveTo(-40 * wScale, shoulderY + 2);
-        ctx.quadraticCurveTo(0, shoulderY - 12, 40 * wScale, shoulderY + 2);
-        ctx.quadraticCurveTo(39 * wScale, (shoulderY + hipY) / 2, 30 * wScale, hipY + 8);
-        ctx.quadraticCurveTo(0, hipY + 16, -30 * wScale, hipY + 8);
-        ctx.quadraticCurveTo(-39 * wScale, (shoulderY + hipY) / 2, -40 * wScale, shoulderY + 2);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Sombreado suave lateral del torso masculino
-        const mg = ctx.createLinearGradient(-40 * wScale, 0, 40 * wScale, 0);
-        mg.addColorStop(0, 'rgba(0,0,0,0.2)');
-        mg.addColorStop(0.45, 'rgba(255,255,255,0.14)');
-        mg.addColorStop(1, 'rgba(0,0,0,0.16)');
-        ctx.fillStyle = mg;
-        ctx.fill();
-
-        // Detalles de traje según el personaje
-        if (isJersey) {
-          // Franjas celeste y blanca de camiseta
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(-10 * wScale, shoulderY + 2, 20 * wScale, hipY - shoulderY + 6);
-          ctx.fillStyle = '#4fb3f6';
-          ctx.fillRect(-26 * wScale, shoulderY + 2, 12 * wScale, hipY - shoulderY + 6);
-          ctx.fillRect(14 * wScale, shoulderY + 2, 12 * wScale, hipY - shoulderY + 6);
-        } else if (id === 'viale') {
-          // Camisa blanca y corbata del traje beige
-          ctx.fillStyle = '#f8f9fa';
-          ctx.beginPath();
-          ctx.moveTo(-12 * wScale, shoulderY);
-          ctx.lineTo(0, shoulderY + 34);
-          ctx.lineTo(12 * wScale, shoulderY);
-          ctx.closePath();
-          ctx.fill();
-          ctx.fillStyle = '#4a3525';
-          ctx.fillRect(-4, shoulderY + 6, 8, 42);
-        } else if (id === 'samid') {
-          // Botones de la camisa rosa
-          ctx.fillStyle = '#333344';
-          for (let i = 0; i < 4; i++) {
-            ctx.beginPath();
-            ctx.arc(0, shoulderY + 18 + i * 18, 2.8, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        } else {
-          // Cierre de campera (No me quemés / El Boletero)
-          ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(0, shoulderY + 2);
-          ctx.lineTo(0, hipY + 8);
-          ctx.stroke();
-        }
-
-        // Cinturón
-        ctx.fillStyle = '#181820';
-        roundRectPath(-31 * wScale, hipY - 4, 62 * wScale, 9, 4);
-        ctx.fill();
-        ctx.fillStyle = '#f5c542';
-        roundRectPath(-7, hipY - 5, 14, 11, 3);
-        ctx.fill();
-      }
-      ctx.restore();
-
-      // Brazo trasero
-      const sleeveBack = isEnPedo ? '#f4f6f8' : (isSusana ? '#f5a8c8' : (isF ? skin : u.f.color));
-      drawLimb(isF ? -25 * wScale : -34 * wScale, shoulderY + 14, isF ? -38 * wScale : -46 * wScale, shoulderY + 56 * scaleH, isF ? 16 * wScale : 22 * wScale, sleeveBack);
-      // Cuello y Cabeza (usa tu PNG sin círculo ni borde, con fondo transparentado)
-      ctx.fillStyle = skin;
-      ctx.strokeStyle = darkOutline;
-      ctx.lineWidth = 3;
-      roundRectPath(isF ? -9 : -12, shoulderY - 22, isF ? 18 : 24, 24, 6);
-      ctx.fill(); ctx.stroke();
-
-      const headY = shoulderY - 56;
-      const headW = 76;
-      const headH = 82;
-      if (img) {
-        const iw = img.width || img.naturalWidth || 100;
-        const ih = img.height || img.naturalHeight || 100;
-        const srcSize = Math.min(iw, ih) * 0.72;
-        ctx.drawImage(
-          img,
-          (iw - srcSize) / 2,
-          0,
-          srcSize,
-          srcSize,
-          -headW / 2,
-          headY - headH / 2,
-          headW,
-          headH
-        );
-      } else {
-        ctx.save();
-        ctx.beginPath();
-        ctx.ellipse(0, headY, headW / 2, headH / 2, 0, 0, Math.PI * 2);
-        ctx.fillStyle = u.f.color;
-        ctx.fill();
-        ctx.fillStyle = '#111';
-        ctx.font = '900 20px Segoe UI, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(u.f.short, 0, headY + 7);
-        ctx.restore();
-      }
-
-      // Brazo delantero (se estira al pegar piña o lanzar el especial)
-      const isPunch = u.attackTimer > 0 && (u.attackType === 'punch' || u.attackType === 'special');
-      const elbowX = isPunch ? 58 * wScale : (isF ? 32 * wScale : 38 * wScale);
-      const elbowY = isPunch ? shoulderY + 12 : shoulderY + 46 * scaleH;
-      const handX = isPunch ? 104 * wScale : (isF ? 48 * wScale : 54 * wScale);
-      const handY = isPunch ? shoulderY + 10 : shoulderY + 26 * scaleH;
-      drawLimb(isF ? 22 * wScale : 30 * wScale, shoulderY + 14, elbowX, elbowY, isF ? 17 * wScale : 24 * wScale, isF ? skin : u.f.color);
-      drawLimb(elbowX, elbowY, handX, handY, isF ? 14 * wScale : 20 * wScale, skin);
-
-      // Puño con volumen
-      ctx.fillStyle = isPunch ? '#f5c542' : skin;
-      ctx.strokeStyle = darkOutline;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(handX, handY, isPunch ? 14 : (isF ? 9 : 11), 0, Math.PI * 2);
-      ctx.fill(); ctx.stroke();
-
-      // Efecto visual de golpe o patada
-      if (u.attackTimer > 0) {
-        ctx.save();
-        ctx.strokeStyle = u.attackType === 'special' ? '#f5c542' : u.f.accent;
-        ctx.lineWidth = u.attackType === 'special' ? 8 : 5;
-        ctx.globalAlpha = 0.85;
-        ctx.beginPath();
-        ctx.arc(isKick ? kickX : handX, isKick ? kickY : handY, u.attackType === 'kick' ? 42 : 34, -0.9, 0.9);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Escudo si está bloqueando
-      if (u.block) {
-        ctx.strokeStyle = '#5ec8f2';
-        ctx.lineWidth = 6;
-        ctx.globalAlpha = 0.72;
-        ctx.beginPath();
-        ctx.arc(46, -135 * scaleH, 78 * scaleH, -1.1, 1.1);
-        ctx.stroke();
-        ctx.globalAlpha = 1;
-      }
-
       ctx.restore();
     }
 
     function drawEffectsAndProjectiles() {
-      // Partículas / chispas de impacto
       particles.forEach(pt => {
         const a = Math.max(0, pt.life / pt.maxLife);
         ctx.save();
@@ -1311,7 +1061,6 @@
         ctx.restore();
       });
 
-      // Ondas de choque
       effects.forEach(ef => {
         const alpha = Math.max(0, ef.life / ef.maxLife);
         ctx.save();
@@ -1324,9 +1073,31 @@
         ctx.restore();
       });
 
-      // Proyectiles especiales
       projectiles.forEach(pr => {
         ctx.save();
+        // Estela luminosa
+        pr.trail.forEach((tr, idx) => {
+          const a = (idx + 1) / pr.trail.length;
+          ctx.globalAlpha = a * 0.35;
+          ctx.fillStyle = pr.color;
+          ctx.beginPath();
+          ctx.arc(tr.x, tr.y, tr.r * (0.4 + 0.6 * a), 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        // Halo exterior brillante
+        const grd = ctx.createRadialGradient(pr.x, pr.y, pr.radius * 0.2, pr.x, pr.y, pr.radius * 1.9);
+        grd.addColorStop(0, '#ffffff');
+        grd.addColorStop(0.35, pr.accent);
+        grd.addColorStop(0.7, pr.color);
+        grd.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grd;
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y, pr.radius * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Núcleo
         ctx.fillStyle = pr.color;
         ctx.strokeStyle = '#f5c542';
         ctx.lineWidth = 4;
@@ -1335,15 +1106,17 @@
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = pr.accent;
+        ctx.fillStyle = '#fff';
         ctx.beginPath();
-        ctx.arc(pr.x, pr.y, pr.radius * 0.45, 0, Math.PI * 2);
+        ctx.arc(pr.x, pr.y, pr.radius * 0.42, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = '#fff';
-        ctx.font = '900 16px Segoe UI, sans-serif';
+        ctx.shadowColor = '#000';
+        ctx.shadowBlur = 6;
+        ctx.font = '900 18px Segoe UI, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(pr.label, pr.x, pr.y - 34);
+        ctx.fillText(pr.label, pr.x, pr.y - 42);
         ctx.restore();
       });
     }
@@ -1362,7 +1135,6 @@
       ctx.fillStyle = '#e63946';
       ctx.fillRect(760 + (480 - 4.8 * p2.hp), 28, 4.8 * p2.hp, 28);
 
-      // Barras de recarga de poder especial (L)
       const p1Ready = Math.max(0, 1 - p1.specialCd / SPECIAL_COOLDOWN);
       const p2Ready = Math.max(0, 1 - p2.specialCd / SPECIAL_COOLDOWN);
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
@@ -1387,6 +1159,68 @@
       ctx.font = '600 15px Segoe UI, sans-serif';
       ctx.fillStyle = '#cbd5e1';
       ctx.fillText(currentStage.name.toUpperCase(), 640, 80);
+    }
+
+    function drawUnit(u) {
+      const sheet = getSheet(u.f.id);
+      const baseH = 225 * (u.f.h || 1);
+      const drawY = 655 + u.y;
+
+      ctx.save();
+      ctx.translate(u.x, drawY);
+
+      ctx.fillStyle = 'rgba(0,0,0,0.38)';
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 48, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.scale(u.facing, 1);
+
+      if (sheet && sheet.rows && sheet.rows.length > 0) {
+        let rowIdx = 0;
+        if (u.hurtTimer > 0) rowIdx = Math.min(6, sheet.rows.length - 1);
+        else if (u.attackTimer > 0) {
+          if (u.attackType === 'special') rowIdx = Math.min(5, sheet.rows.length - 1);
+          else if (u.attackType === 'kick') rowIdx = Math.min(4, sheet.rows.length - 1);
+          else rowIdx = Math.min(3, sheet.rows.length - 1);
+        } else if (u.y < 0) rowIdx = Math.min(2, sheet.rows.length - 1);
+        else if (u.isMoving) rowIdx = Math.min(1, sheet.rows.length - 1);
+        else rowIdx = 0;
+
+        const frames = (sheet.rows[rowIdx] && sheet.rows[rowIdx].length)
+          ? sheet.rows[rowIdx]
+          : (sheet.rows[0] || []);
+
+        if (frames.length > 0) {
+          let fIdx = 0;
+          if (rowIdx === 0 && !u.isMoving && u.attackTimer <= 0 && u.hurtTimer <= 0) {
+            fIdx = 0;
+          } else {
+            fIdx = Math.floor(u.animTime * 8) % frames.length;
+          }
+          const fr = frames[fIdx] || frames[0];
+          let targetH = u.crouch ? baseH * 0.72 : baseH;
+          let targetW = Math.max(40, (fr.w / fr.h) * targetH);
+          if (rowIdx === 5 && fr.w > fr.h * 1.15) {
+            targetH = baseH * 1.25;
+            targetW = Math.min(baseH * 1.65, (fr.w / fr.h) * targetH);
+          }
+          ctx.drawImage(sheet.img, fr.x, fr.y, fr.w, fr.h, -targetW / 2, -targetH, targetW, targetH);
+          ctx.restore();
+          return;
+        }
+      }
+
+      const bw = 64 * (u.f.w || 1);
+      const bh = u.crouch ? baseH * 0.65 : baseH * 0.85;
+      ctx.fillStyle = u.f.color;
+      roundRectPath(-bw / 2, -bh, bw, bh, 14);
+      ctx.fill();
+      ctx.fillStyle = u.f.accent;
+      ctx.font = '900 18px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(u.f.short, 0, -bh / 2);
+      ctx.restore();
     }
 
     requestAnimationFrame(loop);
