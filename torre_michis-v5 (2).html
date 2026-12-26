@@ -1,0 +1,1840 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Torre Michis: ¡Hasta la Cima!</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --border: #334155;
+    --accent: #f59e0b;
+    --accent-2: #38bdf8;
+    --ok: #22c55e;
+    --bad: #ef4444;
+    --text: #f8fafc;
+    --muted: #cbd5e1;
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100vh;
+    background: radial-gradient(circle at top, #1e293b 0%, #0b1120 100%);
+    color: var(--text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    overflow-x: hidden;
+  }
+  .app {
+    width: 100%;
+    max-width: 620px;
+    padding: 10px 10px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+  }
+  .hud {
+    width: 100%;
+    background: rgba(15, 23, 42, 0.92);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 8px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pill {
+    background: #0f172a;
+    border: 1px solid #475569;
+    padding: 4px 9px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .pill.gold { border-color: #f59e0b; color: #fde68a; }
+  .pill.sky { border-color: #38bdf8; color: #bae6fd; }
+  .hud-btn {
+    background: #334155;
+    color: #fff;
+    border: 1px solid #64748b;
+    border-radius: 10px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .hud-btn:active { transform: scale(0.95); }
+
+  /* Strict 1:1 square stage */
+  .stage-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 600px;
+    aspect-ratio: 1 / 1;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 3px solid #475569;
+    box-shadow: 0 18px 45px rgba(0, 0, 0, 0.55);
+    background: #1e293b;
+  }
+  canvas#game {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+
+  /* Overlay screens inside 1:1 frame */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.92);
+    backdrop-filter: blur(4px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    text-align: center;
+    z-index: 10;
+    overflow-y: auto;
+  }
+  .overlay.hidden { display: none; }
+  .title {
+    font-size: clamp(22px, 5vw, 32px);
+    font-weight: 900;
+    margin: 0 0 4px;
+    color: #fde68a;
+    text-shadow: 0 3px 0 #78350f;
+    letter-spacing: 0.3px;
+  }
+  .subtitle {
+    font-size: clamp(12px, 2.8vw, 14px);
+    color: var(--muted);
+    margin: 0 0 10px;
+  }
+
+  /* Cat selector cards */
+  .cats-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    margin: 6px 0 10px;
+  }
+  @media (max-width: 480px) {
+    .cats-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+  .cat-card {
+    background: #1e293b;
+    border: 2px solid #475569;
+    border-radius: 12px;
+    padding: 6px 4px 7px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    color: #fff;
+    transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    position: relative;
+  }
+  .cat-card:hover { transform: translateY(-2px); border-color: #94a3b8; }
+  .cat-card.selected {
+    border-color: #f59e0b;
+    background: #33270f;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
+  }
+  .cat-card canvas {
+    width: 58px;
+    height: 58px;
+    display: block;
+  }
+  .cat-name { font-size: 12px; font-weight: 800; line-height: 1.1; }
+  .cat-power {
+    font-size: 10px;
+    font-weight: 700;
+    color: #7dd3fc;
+    background: rgba(14, 165, 233, 0.15);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 999px;
+    padding: 1px 6px;
+    margin-top: 2px;
+    white-space: nowrap;
+  }
+  .cat-badge {
+    position: absolute;
+    top: -6px;
+    right: -4px;
+    background: #f59e0b;
+    color: #0f172a;
+    font-size: 9px;
+    font-weight: 900;
+    padding: 1px 5px;
+    border-radius: 999px;
+    display: none;
+  }
+  .cat-card.selected .cat-badge { display: block; }
+
+  /* Level selector */
+  .levels-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    margin: 6px 0 12px;
+  }
+  .lvl-btn {
+    background: #1e293b;
+    border: 2px solid #475569;
+    border-radius: 10px;
+    padding: 7px 4px;
+    color: #fff;
+    font-weight: 800;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .lvl-btn.active { border-color: #38bdf8; background: #0c4a6e; }
+  .lvl-btn.boss { border-color: #ef4444; background: #450a0a; }
+  .lvl-stars { font-size: 10px; color: #facc15; letter-spacing: 1px; }
+
+  .primary-btn {
+    background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+    color: #0f172a;
+    border: none;
+    border-radius: 14px;
+    padding: 12px 26px;
+    font-size: 17px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #92400e;
+    transition: transform 0.08s;
+  }
+  .primary-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #92400e; }
+
+  /* Trivia card */
+  .trivia-card {
+    width: 100%;
+    max-width: 520px;
+    background: #ffffff;
+    color: #0f172a;
+    border-radius: 18px;
+    padding: 18px 16px;
+    border: 4px solid #f59e0b;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .trivia-tag {
+    align-self: center;
+    background: #fef3c7;
+    color: #92400e;
+    border: 2px solid #f59e0b;
+    font-weight: 900;
+    font-size: 12px;
+    padding: 3px 12px;
+    border-radius: 999px;
+  }
+  .trivia-q {
+    font-size: clamp(16px, 3.6vw, 20px);
+    font-weight: 900;
+    line-height: 1.25;
+    margin: 2px 0 4px;
+    color: #0f172a;
+  }
+  .trivia-opts {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .trivia-opt {
+    background: #f1f5f9;
+    color: #0f172a;
+    border: 3px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 11px 14px;
+    font-size: 15px;
+    font-weight: 800;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.08s, background 0.12s, border-color 0.12s;
+  }
+  .trivia-opt:hover:not(:disabled) { background: #e0f2fe; border-color: #38bdf8; }
+  .trivia-opt.correct { background: #dcfce7; border-color: #16a34a; color: #14532d; }
+  .trivia-opt.wrong { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+  .trivia-feedback {
+    font-size: 13px;
+    font-weight: 700;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 2px solid #e2e8f0;
+    color: #1e293b;
+  }
+
+  /* Touch controls below 1:1 stage */
+  .controls {
+    width: 100%;
+    max-width: 600px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.6fr;
+    gap: 10px;
+    touch-action: none;
+  }
+  .ctrl-btn {
+    background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+    color: #fff;
+    border: 2px solid #64748b;
+    border-radius: 16px;
+    height: 64px;
+    font-size: 22px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #0f172a;
+    touch-action: none;
+  }
+  .ctrl-btn.jump {
+    background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+    border-color: #7dd3fc;
+    font-size: 18px;
+  }
+  .ctrl-btn.pressed {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 #0f172a;
+    filter: brightness(1.22);
+    border-color: #fde68a;
+  }
+  .hint {
+    font-size: 11px;
+    color: #94a3b8;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hud">
+    <div class="hud-group">
+      <span class="pill gold" id="hudCat">🐱 Artemis</span>
+      <span class="pill sky" id="hudLvl">Nivel 1/10</span>
+      <span class="pill" id="hudScore">🍪 0</span>
+      <span class="pill" id="hudLives">❤️❤️❤️</span>
+      <span class="pill" id="hudAlt">0%</span>
+    </div>
+    <div class="hud-group">
+      <span class="pill sky" id="hudPow" style="display:none;"></span>
+      <button class="hud-btn" id="btnMenu" type="button">Menú</button>
+      <button class="hud-btn" id="btnMute" type="button">🔊</button>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <canvas id="game" width="600" height="600"></canvas>
+
+    <!-- START / MENU OVERLAY -->
+    <div class="overlay" id="menuOverlay">
+      <h1 class="title">🐾 Torre Michis</h1>
+      <p class="subtitle">¡Elegí tu michi (cada uno tiene su poder base) y subí hasta la cima!</p>
+
+      <div class="cats-grid" id="catsGrid"></div>
+
+      <div style="font-size:12px;font-weight:800;color:#cbd5e1;margin-top:2px;">Elegí nivel (10 torres · Jefe en el 10)</div>
+      <div class="levels-grid" id="levelsGrid"></div>
+
+      <button class="primary-btn" id="btnPlay" type="button">¡JUGAR NIVEL 1!</button>
+    </div>
+
+    <!-- TRIVIA OVERLAY -->
+    <div class="overlay hidden" id="triviaOverlay">
+      <div class="trivia-card">
+        <div class="trivia-tag" id="triviaTag">🧠 TRIVIA MICHI · NIVEL 1</div>
+        <div class="trivia-q" id="triviaQ"></div>
+        <div class="trivia-opts" id="triviaOpts"></div>
+        <div class="trivia-feedback hidden" id="triviaFb"></div>
+        <button class="primary-btn hidden" id="btnNextLvl" type="button" style="align-self:center;margin-top:4px;">SIGUIENTE NIVEL ➜</button>
+      </div>
+    </div>
+
+    <!-- WIN / GAMEOVER OVERLAY -->
+    <div class="overlay hidden" id="endOverlay">
+      <h2 class="title" id="endTitle">¡Victoria!</h2>
+      <p class="subtitle" id="endMsg"></p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+        <button class="primary-btn" id="btnRetry" type="button">Reintentar</button>
+        <button class="hud-btn" id="btnEndMenu" type="button" style="padding:12px 18px;font-size:15px;">Volver al Menú</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reliable touch/pointer controls -->
+  <div class="controls" id="controlsBar">
+    <button class="ctrl-btn" id="btnLeft" type="button" aria-label="Izquierda">◀</button>
+    <button class="ctrl-btn" id="btnRight" type="button" aria-label="Derecha">▶</button>
+    <button class="ctrl-btn jump" id="btnJump" type="button" aria-label="Saltar">▲ SALTAR</button>
+  </div>
+  <div class="hint">Teclado: Flechas o A/D para moverte · Espacio / W / ▲ para saltar · Pausa/Menú arriba</div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const W = 600, H = 600;
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+
+  // --- Safe localStorage ---
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem('torre_michis_save_v2');
+      return raw ? JSON.parse(raw) : { stars: {}, cat: 'artemis' };
+    } catch {
+      return { stars: {}, cat: 'artemis' };
+    }
+  }
+  function saveData(data) {
+    try { localStorage.setItem('torre_michis_save_v2', JSON.stringify(data)); } catch {}
+  }
+  let save = loadSave();
+
+  // --- Safe Web Audio SFX ---
+  let audioCtx = null;
+  let muted = false;
+  function beep(freq, dur = 0.09, type = 'sine', vol = 0.08, slide = 0) {
+    if (muted) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), audioCtx.currentTime + dur);
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch {}
+  }
+
+  // --- The 5 Cats with exact markings and unique base powers ---
+  const CATS = [
+    {
+      id: 'artemis',
+      name: 'Artemis',
+      powerName: 'Salto Ágil',
+      desc: 'Salta más alto',
+      fur: '#f3e3c6',
+      shade: '#d7bfa0',
+      point: '#6b4c35',
+      belly: '#fbf3e4',
+      eye: '#38bdf8',
+      nose: '#d98a82',
+      style: 'tabbyPoint',
+      shortTail: false,
+      jumpMult: 1.14,
+      speedMult: 1.0,
+      extraJumps: 0,
+      glide: false,
+      magnetBase: 0
+    },
+    {
+      id: 'gatito',
+      name: 'Gatito',
+      powerName: 'Doble Salto',
+      desc: '1 salto extra',
+      fur: '#94a3b8',
+      shade: '#64748b',
+      point: '#475569',
+      belly: '#f8fafc',
+      eye: '#22c55e',
+      nose: '#f4a5ae',
+      style: 'grayWhite',
+      shortTail: false,
+      jumpMult: 1.0,
+      speedMult: 1.0,
+      extraJumps: 1,
+      glide: false,
+      magnetBase: 0
+    },
+    {
+      id: 'angelito',
+      name: 'Angelito',
+      powerName: 'Caída Suave',
+      desc: 'Planea al saltar',
+      fur: '#ffffff',
+      shade: '#dbeafe',
+      point: '#e2e8f0',
+      belly: '#ffffff',
+      eye: '#facc15', // Ojos amarillos!
+      nose: '#f9a8d4',
+      style: 'white',
+      shortTail: false,
+      jumpMult: 1.02,
+      speedMult: 1.0,
+      extraJumps: 0,
+      glide: true,
+      magnetBase: 0
+    },
+    {
+      id: 'vaco',
+      name: 'Vaco',
+      powerName: 'Super Velocidad',
+      desc: 'Corre más rápido',
+      fur: '#ffffff',
+      shade: '#e2e8f0',
+      point: '#111827',
+      belly: '#ffffff',
+      eye: '#84cc16',
+      nose: '#f472b6',
+      style: 'cow',
+      mustache: true,  // Bigote negro!
+      shortTail: true, // Cola corta!
+      jumpMult: 1.0,
+      speedMult: 1.24,
+      extraJumps: 0,
+      glide: false,
+      magnetBase: 0
+    },
+    {
+      id: 'rolo',
+      name: 'Rolo',
+      powerName: 'Imán Base',
+      desc: 'Atrae croquetas',
+      fur: '#f97316',
+      shade: '#ea580c',
+      point: '#c2410c',
+      belly: '#ffedd5',
+      eye: '#fbbf24',
+      nose: '#fb7185',
+      style: 'orangeTabby',
+      shortTail: false,
+      jumpMult: 1.0,
+      speedMult: 1.0,
+      extraJumps: 0,
+      glide: false,
+      magnetBase: 120
+    }
+  ];
+
+  // --- Detailed Cat Renderer ---
+  function drawCat(c, cat, x, y, w, h, facing, t, state = 'idle') {
+    c.save();
+    c.translate(x + w / 2, y + h / 2);
+    c.scale(facing, 1);
+
+    const wag = Math.sin(t * 7) * 0.25;
+    const bounce = state === 'run' ? Math.sin(t * 16) * 2.2 : 0;
+    const legSwing = state === 'run' ? Math.sin(t * 16) * 5 : 0;
+
+    // Tail
+    c.save();
+    c.translate(-12, 8 + bounce);
+    c.rotate(-0.4 + wag);
+    c.lineCap = 'round';
+    if (cat.shortTail) {
+      // Vaco's short stubby tail (cola corta)
+      c.strokeStyle = '#0f172a';
+      c.lineWidth = 10;
+      c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(-7, -3, -10, -8); c.stroke();
+      c.strokeStyle = '#111827';
+      c.lineWidth = 7;
+      c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(-7, -3, -10, -8); c.stroke();
+    } else {
+      c.strokeStyle = '#111827';
+      c.lineWidth = 9;
+      c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(-18, -6, -15, -20); c.stroke();
+      c.strokeStyle = (cat.style === 'tabbyPoint' || cat.style === 'cow') ? cat.point : cat.fur;
+      c.lineWidth = 6;
+      c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(-18, -6, -15, -20); c.stroke();
+      if (cat.style === 'orangeTabby') {
+        c.strokeStyle = '#9a3412'; c.lineWidth = 2.5;
+        c.beginPath(); c.moveTo(-11, -7); c.lineTo(-14, -10); c.stroke();
+        c.beginPath(); c.moveTo(-14, -14); c.lineTo(-17, -16); c.stroke();
+      }
+    }
+    c.restore();
+
+    // Paws (back & front)
+    c.fillStyle = (cat.style === 'tabbyPoint') ? cat.point : cat.belly;
+    c.strokeStyle = '#111827';
+    c.lineWidth = 2;
+    c.beginPath(); c.ellipse(-7 - legSwing, 16, 6, 5, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(7 + legSwing, 16, 6, 5, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+
+    // Body
+    c.fillStyle = cat.fur;
+    c.beginPath();
+    c.ellipse(0, 6 + bounce, 14, 12, 0, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+
+    // Body patches
+    if (cat.style === 'cow') {
+      c.fillStyle = '#111827';
+      c.beginPath(); c.ellipse(-6, 5 + bounce, 7, 8, -0.3, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.ellipse(6, 10 + bounce, 5, 4, 0.2, 0, Math.PI * 2); c.fill();
+    } else if (cat.style === 'grayWhite') {
+      c.fillStyle = '#f8fafc';
+      c.beginPath(); c.ellipse(4, 9 + bounce, 9, 8, 0, 0, Math.PI * 2); c.fill();
+    } else if (cat.style === 'orangeTabby') {
+      c.strokeStyle = '#c2410c'; c.lineWidth = 2.5;
+      c.beginPath(); c.moveTo(-8, 1 + bounce); c.lineTo(-3, 4 + bounce); c.stroke();
+      c.beginPath(); c.moveTo(-9, 6 + bounce); c.lineTo(-3, 8 + bounce); c.stroke();
+    } else if (cat.style === 'white') {
+      // Pure white fur without any yellow glow or halo
+    }
+
+    // Ears
+    function drawEar(ex, rot) {
+      c.save();
+      c.translate(ex, -15 + bounce);
+      c.rotate(rot);
+      c.fillStyle = (cat.style === 'tabbyPoint' || cat.style === 'cow') ? cat.point : cat.fur;
+      c.strokeStyle = '#111827';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(-6, 4); c.lineTo(0, -10); c.lineTo(6, 4); c.closePath();
+      c.fill(); c.stroke();
+      c.fillStyle = '#fda4af';
+      c.beginPath();
+      c.moveTo(-3, 3); c.lineTo(0, -5); c.lineTo(3, 3); c.closePath();
+      c.fill();
+      c.restore();
+    }
+    drawEar(-8, -0.25);
+    drawEar(8, 0.25);
+
+    // Head
+    c.fillStyle = cat.fur;
+    c.strokeStyle = '#111827';
+    c.lineWidth = 2.2;
+    c.beginPath();
+    c.ellipse(0, -6 + bounce, 15, 12.5, 0, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+
+    // Face markings
+    if (cat.style === 'tabbyPoint') {
+      // Mask + tabby stripes
+      c.fillStyle = cat.point;
+      c.globalAlpha = 0.85;
+      c.beginPath(); c.ellipse(2, -4 + bounce, 10, 7.5, 0, 0, Math.PI * 2); c.fill();
+      c.globalAlpha = 1;
+      c.strokeStyle = '#4a3222'; c.lineWidth = 1.8;
+      c.beginPath(); c.moveTo(-4, -14 + bounce); c.lineTo(-2, -10 + bounce); c.stroke();
+      c.beginPath(); c.moveTo(0, -15 + bounce); c.lineTo(0, -10 + bounce); c.stroke();
+      c.beginPath(); c.moveTo(4, -14 + bounce); c.lineTo(2, -10 + bounce); c.stroke();
+    } else if (cat.style === 'grayWhite') {
+      c.fillStyle = '#f8fafc';
+      c.beginPath();
+      c.moveTo(-2, -16 + bounce); c.lineTo(-10, -2 + bounce); c.lineTo(12, -2 + bounce); c.lineTo(6, -12 + bounce); c.closePath();
+      c.fill();
+      c.beginPath(); c.ellipse(2, -1 + bounce, 9, 6, 0, 0, Math.PI * 2); c.fill();
+    } else if (cat.style === 'cow') {
+      // Black cap over ears & eyes, strictly white lower muzzle/chin
+      c.fillStyle = '#111827';
+      c.beginPath(); c.ellipse(-6, -12 + bounce, 8, 6, -0.3, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.ellipse(7, -11 + bounce, 7, 5.5, 0.3, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ffffff';
+      c.beginPath(); c.ellipse(2, 0 + bounce, 9, 5.5, 0, 0, Math.PI * 2); c.fill();
+    } else if (cat.style === 'orangeTabby') {
+      c.strokeStyle = '#9a3412'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(-5, -14 + bounce); c.lineTo(-2, -10 + bounce); c.stroke();
+      c.beginPath(); c.moveTo(0, -15 + bounce); c.lineTo(0, -10 + bounce); c.stroke();
+      c.beginPath(); c.moveTo(5, -14 + bounce); c.lineTo(2, -10 + bounce); c.stroke();
+    } else if (cat.style === 'white') {
+      // Sin aureola para Angelito
+      c.fillStyle = '#f1f5f9';
+      c.beginPath(); c.ellipse(0, 0 + bounce, 8, 4.5, 0, 0, Math.PI * 2); c.fill();
+    }
+
+    // Eyes
+    function drawEye(ex) {
+      c.fillStyle = cat.eye;
+      c.strokeStyle = '#0f172a';
+      c.lineWidth = 1.6;
+      c.beginPath(); c.ellipse(ex, -6 + bounce, 4.2, 4.6, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = '#0f172a';
+      c.beginPath(); c.ellipse(ex + 0.6, -6 + bounce, 1.9, 2.9, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ffffff';
+      c.beginPath(); c.arc(ex - 1, -7.8 + bounce, 1.2, 0, Math.PI * 2); c.fill();
+    }
+    drawEye(-4.5);
+    drawEye(6.5);
+
+    // Nose
+    c.fillStyle = cat.nose;
+    c.beginPath();
+    c.moveTo(1, -2 + bounce); c.lineTo(4.5, -2 + bounce); c.lineTo(2.8, 0.5 + bounce); c.closePath();
+    c.fill();
+
+    // Vaco's black mustache (bigote negro) right under nose, keeping chin white!
+    if (cat.mustache) {
+      c.fillStyle = '#111827';
+      c.beginPath(); c.ellipse(-0.5, 1.6 + bounce, 4.2, 2.1, -0.25, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.ellipse(6.0, 1.6 + bounce, 4.2, 2.1, 0.25, 0, Math.PI * 2); c.fill();
+    }
+
+    // Whiskers
+    c.strokeStyle = (cat.style === 'tabbyPoint') ? '#4a3222' : '#334155';
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.moveTo(-6, 0 + bounce); c.lineTo(-16, -2 + bounce);
+    c.moveTo(-6, 2 + bounce); c.lineTo(-15, 3 + bounce);
+    c.moveTo(9, 0 + bounce); c.lineTo(19, -2 + bounce);
+    c.moveTo(9, 2 + bounce); c.lineTo(18, 3 + bounce);
+    c.stroke();
+
+    c.restore();
+  }
+
+  // --- 10 Spanish Trivia Questions ---
+  const TRIVIA = [
+    { q: '¿Cuál es el gato con pelaje crema y puntas más oscuras (tabby point)?', opts: ['Artemis', 'Vaco', 'Rolo'], a: 0, info: '¡Exacto! Artemis es siamés tabby point.' },
+    { q: '¿Para qué usan principalmente los gatos sus bigotes?', opts: ['Para oler mejor', 'Para medir espacios y orientarse', 'Solo de adorno'], a: 1, info: 'Los bigotes detectan el ancho de los espacios y corrientes de aire.' },
+    { q: '¿Cuántos dedos suele tener un gato en cada pata delantera?', opts: ['4 dedos', '5 dedos', '6 dedos'], a: 1, info: 'Tienen 5 dedos adelante y 4 en las patas traseras.' },
+    { q: '¿Qué sonido hace un gato cuando suele estar relajado y contento?', opts: ['Ronroneo', 'Gruñido', 'Aullido'], a: 0, info: 'El ronroneo también ayuda a los gatos a calmarse.' },
+    { q: '¿De qué color son los ojos de Angelito en el juego?', opts: ['Azules', 'Verdes', 'Amarillos'], a: 2, info: '¡Sí! Angelito tiene ojos amarillos brillantes.' },
+    { q: '¿Por qué los gatos suelen caer parados?', opts: ['Por su reflejo de enderezamiento', 'Porque flotan', 'Porque no pesan nada'], a: 0, info: 'Giran rápido el cuerpo en el aire para apoyar las patas.' },
+    { q: '¿Qué rasgo especial tiene Vaco además de su bigote negro?', opts: ['Cola corta', 'Ojos azules', 'Pelaje naranja'], a: 0, info: 'Vaco es blanco y negro, con bigote negro y cola corta.' },
+    { q: '¿Aproximadamente cuántas horas duerme un gato adulto por día?', opts: ['4 a 6 horas', '12 a 16 horas', '23 horas'], a: 1, info: '¡Son expertos en siestas reparadoras!' },
+    { q: '¿Qué sentido tienen mucho más desarrollado que los humanos de noche?', opts: ['La vista con poca luz', 'El gusto por lo dulce', 'La memoria de contraseñas'], a: 0, info: 'Sus ojos captan muy bien la luz tenue.' },
+    { q: '¡Ganaste la Torre! ¿Cuál de los michis tiene imán de croquetas base?', opts: ['Artemis', 'Rolo', 'Gatito'], a: 1, info: '¡Rolo atrae croquetas automáticamente desde el inicio!' }
+  ];
+
+  // --- 10 Detailed Scenarios / Palettes ---
+  const THEMES = [
+    { name: 'Cocina Soleada', kind: 'kitchen', sky1: '#fffbeb', sky2: '#fde68a', wall: '#fef3c7', tile: '#f59e0b', plat: '#92400e', platTop: '#fbbf24' },
+    { name: 'Living de Almohadones', kind: 'living', sky1: '#f0f9ff', sky2: '#bae6fd', wall: '#e0f2fe', tile: '#38bdf8', plat: '#0369a1', platTop: '#7dd3fc' },
+    { name: 'Jardín de Rosas', kind: 'garden', sky1: '#f0fdf4', sky2: '#bbf7d0', wall: '#86efac', tile: '#f472b6', plat: '#166534', platTop: '#4ade80' },
+    { name: 'Balcón al Atardecer', kind: 'balcony', sky1: '#fff7ed', sky2: '#fdba74', wall: '#fed7aa', tile: '#ea580c', plat: '#9a3412', platTop: '#fb923c' },
+    { name: 'Biblioteca Alta', kind: 'library', sky1: '#faf5ff', sky2: '#d8b4fe', wall: '#e9d5ff', tile: '#7e22ce', plat: '#581c87', platTop: '#c084fc' },
+    { name: 'Lavadero de Burbujas', kind: 'laundry', sky1: '#ecfeff', sky2: '#67e8f9', wall: '#cffafe', tile: '#06b6d4', plat: '#155e75', platTop: '#22d3ee' },
+    { name: 'Terraza Nocturna', kind: 'night', sky1: '#0f172a', sky2: '#334155', wall: '#1e293b', tile: '#fde047', plat: '#475569', platTop: '#cbd5e1' },
+    { name: 'Invernadero Mágico', kind: 'greenhouse', sky1: '#f7fee7', sky2: '#bef264', wall: '#d9f99d', tile: '#65a30d', plat: '#3f6212', platTop: '#a3e635' },
+    { name: 'Altillo de Cajas', kind: 'attic', sky1: '#fdf2f8', sky2: '#f9a8d4', wall: '#fce7f3', tile: '#db2777', plat: '#9d174d', platTop: '#f472b6' },
+    { name: 'Cima: ¡Super Aspiradora!', kind: 'boss', sky1: '#1e1b4b', sky2: '#312e81', wall: '#4338ca', tile: '#f59e0b', plat: '#5b21b6', platTop: '#fbbf24' }
+  ];
+
+  // --- Deterministic PRNG for levels ---
+  function mulberry32(a) {
+    return function() {
+      let t = a += 0x6D2B79F5;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  // --- Game State ---
+  let selectedCatId = save.cat || 'artemis';
+  let currentLevel = 1;
+  let mode = 'menu'; // menu, play, trivia, win, over
+  let score = 0;
+  let lives = 3;
+  const maxLives = 5;
+  let nextLifeScore = 200;
+  let floatTexts = [];
+  let animT = 0;
+
+  let towerH = 2100;
+  let camY = 0;
+  let platforms = [];
+  let treats = [];
+  let powerups = [];
+  let enemies = [];
+  let particles = [];
+  let goal = null;
+  let boss = null;
+  let checkpoint = { x: W / 2 - 20, y: 0 };
+
+  const player = {
+    x: 280, y: 0, w: 34, h: 36,
+    vx: 0, vy: 0,
+    facing: 1,
+    grounded: false,
+    coyote: 0,
+    jumpBuf: 0,
+    jumpsLeft: 0,
+    invuln: 0,
+    powTurbo: 0,
+    powShield: 0,
+    powMagnet: 0,
+    powFeather: 0
+  };
+
+  function getCat() {
+    return CATS.find(c => c.id === selectedCatId) || CATS[0];
+  }
+
+  // --- Build Level (Long Vertical Tower!) ---
+  function buildLevel(lvl) {
+    const rng = mulberry32(lvl * 9973 + 1337);
+    towerH = lvl === 10 ? 2200 : (2000 + lvl * 60);
+    platforms = [];
+    treats = [];
+    powerups = [];
+    enemies = [];
+    particles = [];
+    floatTexts = [];
+    boss = null;
+
+    // Ground floor
+    platforms.push({
+      x: 0, y: towerH - 36, w: W, h: 36, type: 'solid',
+      state: 'ok', timer: 0
+    });
+
+    const stepY = 108;
+    let lastX = W / 2 - 55;
+    let y = towerH - 140;
+    let row = 0;
+
+    while (y > 190) {
+      row++;
+      const isCrumble = row % 5 === 0 && lvl >= 1;
+      const isBounce = row % 7 === 0 && !isCrumble;
+      const isCheck = row === 9 || row === 17;
+      const pw = isBounce ? 110 : Math.max(96, 138 - lvl * 3 - rng() * 16);
+      const offset = (rng() > 0.5 ? 1 : -1) * (110 + rng() * 150);
+      let px = Math.max(18, Math.min(W - pw - 18, lastX + offset));
+      if (Math.abs(px - lastX) < 60) {
+        px = lastX < W / 2 ? lastX + 140 : lastX - 140;
+        px = Math.max(18, Math.min(W - pw - 18, px));
+      }
+
+      const plat = {
+        x: px, y, w: pw, h: 20,
+        type: isBounce ? 'bounce' : (isCrumble ? 'box' : 'solid'),
+        state: 'ok', timer: 0, check: isCheck
+      };
+      platforms.push(plat);
+
+      // Treats
+      if (rng() > 0.25) {
+        const count = Math.floor(1 + rng() * 2);
+        for (let i = 0; i < count; i++) {
+          treats.push({
+            x: px + 24 + i * 28,
+            y: y - 24,
+            r: 9,
+            got: false
+          });
+        }
+      }
+
+      // Powerups (includes extra life heart!)
+      if (row % 6 === 3) {
+        const kinds = ['turbo', 'shield', 'magnet', 'feather', 'life'];
+        const kind = kinds[Math.floor(rng() * kinds.length)];
+        powerups.push({ x: px + pw / 2, y: y - 30, kind, got: false });
+      } else if (row === 10 || row === 18) {
+        powerups.push({ x: px + pw / 2, y: y - 30, kind: 'life', got: false });
+      }
+
+      // Enemies (high-contrast custom drawn!)
+      if (!isBounce && !isCheck && row >= 2 && rng() < (0.34 + lvl * 0.025)) {
+        const eKinds = lvl >= 4 ? ['mouse', 'fly', 'vac'] : (lvl >= 2 ? ['mouse', 'fly'] : ['mouse']);
+        const ek = eKinds[Math.floor(rng() * eKinds.length)];
+        enemies.push({
+          kind: ek,
+          x: px + pw / 2,
+          y: ek === 'fly' ? y - 58 : y - 22,
+          baseY: ek === 'fly' ? y - 58 : y - 22,
+          minX: ek === 'fly' ? Math.max(30, px - 60) : px + 14,
+          maxX: ek === 'fly' ? Math.min(W - 30, px + pw + 60) : px + pw - 14,
+          vx: (rng() > 0.5 ? 1 : -1) * (ek === 'fly' ? 68 : (ek === 'vac' ? 80 : 54)),
+          alive: true,
+          phase: rng() * Math.PI * 2
+        });
+      }
+
+      lastX = px;
+      y -= stepY + (rng() * 14 - 7);
+    }
+
+    // Top platform for goal / boss arena
+    const topY = 150;
+    const lastPlat = platforms[platforms.length - 1];
+    const targetTopY = lvl === 10 ? topY + 50 : topY;
+
+    // Guarantee a reachable path from the last platform to the top platform
+    if (lastPlat && lastPlat.y - targetTopY > 85) {
+      const steps = Math.ceil((lastPlat.y - targetTopY) / 80);
+      for (let s = 1; s < steps; s++) {
+        const t = s / steps;
+        const by = Math.round(lastPlat.y - (lastPlat.y - targetTopY) * t);
+        const bx = Math.round(
+          Math.max(30, Math.min(W - 150, (lastPlat.x + lastPlat.w / 2) * (1 - t) + (W / 2) * t - 60))
+        );
+        platforms.push({
+          x: bx, y: by, w: 120, h: 20,
+          type: s === steps - 1 ? 'bounce' : 'solid',
+          state: 'ok', timer: 0
+        });
+      }
+    }
+
+    if (lvl === 10) {
+      platforms.push({ x: 30, y: topY + 50, w: W - 60, h: 24, type: 'solid', state: 'ok', timer: 0 });
+      boss = {
+        x: W / 2, y: topY + 8, w: 96, h: 52,
+        vx: 115, hp: 5, maxHp: 5, hitFlash: 0, alive: true
+      };
+      goal = { x: W / 2 - 22, y: topY + 2, w: 44, h: 44, locked: true };
+    } else {
+      platforms.push({ x: W / 2 - 110, y: topY, w: 220, h: 22, type: 'solid', state: 'ok', timer: 0 });
+      goal = { x: W / 2 - 22, y: topY - 44, w: 44, h: 44, locked: false };
+    }
+
+    player.x = W / 2 - player.w / 2;
+    player.y = towerH - 36 - player.h;
+    player.vx = 0; player.vy = 0;
+    player.grounded = true;
+    player.invuln = 0.6;
+    player.powTurbo = 0; player.powShield = 0; player.powMagnet = 0; player.powFeather = 0;
+    checkpoint = { x: player.x, y: player.y };
+    camY = towerH - H;
+  }
+
+  // --- Controls (Keyboard + Pointer + Touch Fallback) ---
+  const keys = { left: false, right: false, jump: false };
+
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space', ' '].includes(e.key)) e.preventDefault();
+    if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') keys.left = true;
+    if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') keys.right = true;
+    if (e.key === ' ' || e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') {
+      if (!keys.jump) player.jumpBuf = 0.14;
+      keys.jump = true;
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') keys.left = false;
+    if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') keys.right = false;
+    if (e.key === ' ' || e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') keys.jump = false;
+  });
+  window.addEventListener('blur', () => {
+    keys.left = false; keys.right = false; keys.jump = false;
+    btnLeft.classList.remove('pressed');
+    btnRight.classList.remove('pressed');
+    btnJump.classList.remove('pressed');
+  });
+
+  const btnLeft = document.getElementById('btnLeft');
+  const btnRight = document.getElementById('btnRight');
+  const btnJump = document.getElementById('btnJump');
+
+  function bindControl(btn, keyName, isJump = false) {
+    const down = (e) => {
+      e.preventDefault();
+      if (isJump && !keys[keyName]) player.jumpBuf = 0.15;
+      keys[keyName] = true;
+      btn.classList.add('pressed');
+    };
+    const up = (e) => {
+      e.preventDefault();
+      keys[keyName] = false;
+      btn.classList.remove('pressed');
+    };
+    btn.addEventListener('pointerdown', down);
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    btn.addEventListener('pointerleave', up);
+    btn.addEventListener('touchstart', down, { passive: false });
+    btn.addEventListener('touchend', up, { passive: false });
+    btn.addEventListener('touchcancel', up, { passive: false });
+  }
+  bindControl(btnLeft, 'left', false);
+  bindControl(btnRight, 'right', false);
+  bindControl(btnJump, 'jump', true);
+
+  // --- Particles ---
+  function spawnBurst(x, y, color, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 50 + Math.random() * 140;
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 40,
+        life: 0.45 + Math.random() * 0.25,
+        maxLife: 0.7,
+        color,
+        r: 3 + Math.random() * 3
+      });
+    }
+  }
+
+  // --- Update Loop ---
+  function update(dt) {
+    animT += dt;
+    if (mode !== 'play') return;
+
+    const cat = getCat();
+    const moveSpeed = 245 * cat.speedMult * (player.powTurbo > 0 ? 1.35 : 1);
+    const jumpVel = -545 * cat.jumpMult;
+    const maxExtra = cat.extraJumps + (player.powFeather > 0 ? 1 : 0);
+
+    // Timers
+    if (player.invuln > 0) player.invuln -= dt;
+    if (player.powTurbo > 0) player.powTurbo -= dt;
+    if (player.powShield > 0) player.powShield -= dt;
+    if (player.powMagnet > 0) player.powMagnet -= dt;
+    if (player.powFeather > 0) player.powFeather -= dt;
+    if (player.coyote > 0) player.coyote -= dt;
+    if (player.jumpBuf > 0) player.jumpBuf -= dt;
+
+    // Extra-smooth horizontal movement with gentle air control
+    let targetVx = 0;
+    if (keys.left) { targetVx = -moveSpeed; player.facing = -1; }
+    if (keys.right) { targetVx = moveSpeed; player.facing = 1; }
+    const resp = player.grounded ? (targetVx !== 0 ? 11.5 : 8.5) : (targetVx !== 0 ? 8.2 : 3.8);
+    player.vx += (targetVx - player.vx) * (1 - Math.exp(-resp * dt));
+    if (Math.abs(player.vx) < 1.5 && targetVx === 0) player.vx = 0;
+
+    // Jump with generous coyote time & jump buffer
+    if (player.jumpBuf > 0) {
+      if (player.coyote > 0) {
+        player.vy = jumpVel;
+        player.grounded = false;
+        player.coyote = 0;
+        player.jumpBuf = 0;
+        player.jumpsLeft = maxExtra;
+        beep(360, 0.11, 'triangle', 0.08, 180);
+        spawnBurst(player.x + player.w / 2, player.y + player.h, '#e2e8f0', 5);
+      } else if (player.jumpsLeft > 0) {
+        player.vy = jumpVel * 0.94;
+        player.jumpsLeft--;
+        player.jumpBuf = 0;
+        beep(480, 0.12, 'triangle', 0.08, 220);
+        spawnBurst(player.x + player.w / 2, player.y + player.h, '#7dd3fc', 7);
+      }
+    }
+
+    // Soft apex hang-time + variable jump height + Angelito glide
+    let grav = 1140;
+    if (Math.abs(player.vy) < 115 && !player.grounded) grav = 720;
+    if (cat.glide && keys.jump && player.vy > 0) grav = 340;
+    if (!keys.jump && player.vy < -190) grav = 1600;
+    player.vy = Math.min(640, player.vy + grav * dt);
+
+    player.x += player.vx * dt;
+    if (player.x < 0) { player.x = 0; player.vx = 0; }
+    if (player.x + player.w > W) { player.x = W - player.w; player.vx = 0; }
+
+    const prevBottom = player.y + player.h;
+    player.y += player.vy * dt;
+    player.grounded = false;
+
+    // Platform updates & collisions
+    for (const p of platforms) {
+      if (p.type === 'box') {
+        if (p.state === 'shaking') {
+          p.timer -= dt;
+          if (p.timer <= 0) {
+            p.state = 'gone';
+            p.timer = 2.4; // Respawns after 2.4s!
+            spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#f59e0b', 8);
+            beep(180, 0.12, 'sawtooth', 0.05, -60);
+          }
+        } else if (p.state === 'gone') {
+          p.timer -= dt;
+          if (p.timer <= 0) {
+            p.state = 'ok';
+            beep(520, 0.08, 'sine', 0.04, 140);
+          }
+          continue;
+        }
+      }
+
+      if (
+        player.vy >= 0 &&
+        player.x + player.w - 6 > p.x &&
+        player.x + 6 < p.x + p.w &&
+        prevBottom <= p.y + 12 &&
+        player.y + player.h >= p.y
+      ) {
+        player.y = p.y - player.h;
+        if (p.type === 'bounce') {
+          player.vy = -740;
+          player.grounded = false;
+          player.jumpsLeft = maxExtra;
+          beep(300, 0.16, 'sine', 0.1, 420);
+          spawnBurst(p.x + p.w / 2, p.y, '#38bdf8', 10);
+        } else {
+          player.vy = 0;
+          player.grounded = true;
+          player.coyote = 0.16;
+          player.jumpsLeft = maxExtra;
+          if (p.check) {
+            checkpoint = { x: p.x + p.w / 2 - player.w / 2, y: p.y - player.h };
+          }
+          if (p.type === 'box' && p.state === 'ok') {
+            p.state = 'shaking';
+            p.timer = 0.45;
+          }
+        }
+      }
+    }
+
+    // Fall safety (respawn at checkpoint)
+    if (player.y > towerH + 120) {
+      damagePlayer(true);
+    }
+
+    // Treats & Magnet
+    const magnetRange = Math.max(cat.magnetBase, player.powMagnet > 0 ? 180 : 0);
+    for (const tr of treats) {
+      if (tr.got) continue;
+      const dx = (player.x + player.w / 2) - tr.x;
+      const dy = (player.y + player.h / 2) - tr.y;
+      const dist = Math.hypot(dx, dy);
+      if (magnetRange > 0 && dist < magnetRange && dist > 1) {
+        tr.x += (dx / dist) * 320 * dt;
+        tr.y += (dy / dist) * 320 * dt;
+      }
+      if (dist < 28) {
+        tr.got = true;
+        score += 10;
+        beep(660, 0.07, 'sine', 0.06, 220);
+        spawnBurst(tr.x, tr.y, '#fde047', 6);
+      }
+    }
+
+    // Powerups
+    for (const pw of powerups) {
+      if (pw.got) continue;
+      const dist = Math.hypot((player.x + player.w / 2) - pw.x, (player.y + player.h / 2) - pw.y);
+      if (dist < 30) {
+        pw.got = true;
+        score += 25;
+        beep(520, 0.14, 'triangle', 0.09, 360);
+        if (pw.kind === 'turbo') player.powTurbo = 7;
+        if (pw.kind === 'shield') player.powShield = 9;
+        if (pw.kind === 'magnet') player.powMagnet = 9;
+        if (pw.kind === 'feather') player.powFeather = 10;
+        if (pw.kind === 'life') {
+          gainLife(pw.x, pw.y);
+        } else {
+          spawnBurst(pw.x, pw.y, '#38bdf8', 12);
+        }
+      }
+    }
+
+    // Enemies
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      e.x += e.vx * dt;
+      if (e.x < e.minX) { e.x = e.minX; e.vx = Math.abs(e.vx); }
+      if (e.x > e.maxX) { e.x = e.maxX; e.vx = -Math.abs(e.vx); }
+      if (e.kind === 'fly') {
+        e.y = e.baseY + Math.sin(animT * 5 + e.phase) * 18;
+      }
+      const dx = (player.x + player.w / 2) - e.x;
+      const dy = (player.y + player.h / 2) - e.y;
+      if (Math.abs(dx) < 28 && Math.abs(dy) < 26) {
+        if (player.vy > 0 && player.y + player.h - 8 < e.y + 8) {
+          // Stomp!
+          e.alive = false;
+          player.vy = -440;
+          score += 50;
+          beep(420, 0.11, 'square', 0.07, -180);
+          spawnBurst(e.x, e.y, '#f87171', 12);
+        } else {
+          damagePlayer(false);
+        }
+      }
+    }
+
+    // Boss (Level 10: Super Robot Aspiradora)
+    if (boss && boss.alive) {
+      if (boss.hitFlash > 0) boss.hitFlash -= dt;
+      boss.x += boss.vx * dt;
+      if (boss.x < 82) { boss.x = 82; boss.vx = Math.abs(boss.vx); }
+      if (boss.x > W - 82) { boss.x = W - 82; boss.vx = -Math.abs(boss.vx); }
+
+      const dx = (player.x + player.w / 2) - boss.x;
+      const dy = (player.y + player.h / 2) - boss.y;
+      if (Math.abs(dx) < 56 && Math.abs(dy) < 38) {
+        if (player.vy > 0 && player.y + player.h - 10 < boss.y) {
+          boss.hp--;
+          boss.hitFlash = 0.45;
+          player.vy = -520;
+          score += 100;
+          beep(260, 0.18, 'sawtooth', 0.1, -120);
+          spawnBurst(boss.x, boss.y - 10, '#facc15', 16);
+          if (boss.hp <= 0) {
+            boss.alive = false;
+            goal.locked = false;
+            score += 300;
+            spawnBurst(boss.x, boss.y, '#f59e0b', 30);
+            beep(600, 0.35, 'triangle', 0.12, 400);
+          }
+        } else {
+          damagePlayer(false);
+        }
+      }
+    }
+
+    // Goal check
+    if (goal && !goal.locked) {
+      const dist = Math.hypot((player.x + player.w / 2) - (goal.x + goal.w / 2), (player.y + player.h / 2) - (goal.y + goal.h / 2));
+      if (dist < 50) {
+        beep(700, 0.2, 'triangle', 0.1, 300);
+        openTrivia();
+      }
+    }
+
+    // Earn an extra life every 200 points (up to maxLives)
+    if (score >= nextLifeScore) {
+      nextLifeScore += 200;
+      gainLife(player.x + player.w / 2, player.y - 10);
+    }
+
+    // Extra-smooth damped vertical camera with gentle look-ahead
+    const lookAhead = player.vy < -100 ? -30 : (player.vy > 220 ? 18 : 0);
+    const targetCam = Math.max(0, Math.min(towerH - H, player.y - H * 0.56 + lookAhead));
+    camY += (targetCam - camY) * (1 - Math.exp(-5.0 * dt));
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 320 * dt; pt.life -= dt;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    // Floating texts
+    for (let i = floatTexts.length - 1; i >= 0; i--) {
+      const ft = floatTexts[i];
+      ft.y += ft.vy * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) floatTexts.splice(i, 1);
+    }
+
+    updateHUD();
+  }
+
+  function gainLife(x, y) {
+    if (lives < maxLives) {
+      lives++;
+      floatTexts.push({ x, y, text: '+1 ❤️', color: '#f43f5e', vy: -55, life: 1.1, maxLife: 1.1 });
+      beep(580, 0.12, 'triangle', 0.1, 260);
+      spawnBurst(x, y, '#fb7185', 14);
+    } else {
+      score += 50;
+      floatTexts.push({ x, y, text: '+50 pts', color: '#facc15', vy: -55, life: 1.0, maxLife: 1.0 });
+      beep(720, 0.1, 'sine', 0.08, 180);
+      spawnBurst(x, y, '#fde047', 10);
+    }
+  }
+
+  function damagePlayer(fell) {
+    if (player.invuln > 0) return;
+    if (!fell && player.powShield > 0) {
+      player.powShield = 0;
+      player.invuln = 1.0;
+      beep(240, 0.15, 'sine', 0.08, -90);
+      spawnBurst(player.x + player.w / 2, player.y + player.h / 2, '#38bdf8', 12);
+      return;
+    }
+    lives--;
+    beep(180, 0.22, 'sawtooth', 0.09, -110);
+    if (lives <= 0) {
+      mode = 'over';
+      document.getElementById('endTitle').textContent = '😿 ¡Ups! Sin vidas';
+      document.getElementById('endMsg').textContent = `Llegaste al Nivel ${currentLevel} con ${score} puntos.`;
+      document.getElementById('endOverlay').classList.remove('hidden');
+      return;
+    }
+    player.x = checkpoint.x;
+    player.y = checkpoint.y;
+    player.vx = 0; player.vy = -220;
+    player.invuln = 1.4;
+  }
+
+  // --- High-Contrast Enemy Drawing ---
+  function drawEnemy(e) {
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    const dir = e.vx >= 0 ? 1 : -1;
+    ctx.scale(dir, 1);
+
+    // Grounded soft shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath(); ctx.ellipse(0, 18, 16, 4, 0, 0, Math.PI * 2); ctx.fill();
+
+    if (e.kind === 'mouse') {
+      // Wind-up Mouse (Ratón a cuerda) with thick dark outline
+      ctx.fillStyle = '#475569';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, 4, 18, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // White highlight rim
+      ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(0, 2, 13, Math.PI * 1.1, Math.PI * 1.85); ctx.stroke();
+      // Spinning golden key
+      const keySpin = Math.sin(animT * 10) * 5;
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-4, -8); ctx.lineTo(-4, -17); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(-4, -18, 5, Math.max(2, Math.abs(keySpin)), 0, 0, Math.PI * 2); ctx.stroke();
+      // Ear & red eye
+      ctx.fillStyle = '#f472b6'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(9, -6, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(11, 2, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fb7185';
+      ctx.beginPath(); ctx.arc(18, 5, 3.2, 0, Math.PI * 2); ctx.fill();
+    } else if (e.kind === 'fly') {
+      // Buzzing Fly (Mosca zumbona) with bright halo
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.25)';
+      ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+      const flap = Math.sin(animT * 30) * 6;
+      ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(-7, -10 + flap * 0.4, 9, 5, -0.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(5, -10 - flap * 0.4, 9, 5, 0.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, 2, 13, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(9, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(10, -1.5, 1.5, 0, Math.PI * 2); ctx.fill();
+    } else {
+      // Robot Vacuum (Aspiradora)
+      ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(-20, -4, 40, 20, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.roundRect(-14, -9, 28, 8, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = (Math.floor(animT * 8) % 2 === 0) ? '#facc15' : '#fef08a';
+      ctx.beginPath(); ctx.arc(0, -5, 3.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawBoss(b) {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    const flash = b.hitFlash > 0 && Math.floor(animT * 20) % 2 === 0;
+
+    // Danger glow
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+    ctx.beginPath(); ctx.ellipse(0, 6, 62, 34, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Body
+    ctx.fillStyle = flash ? '#ffffff' : '#b91c1c';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.roundRect(-48, -14, 96, 40, 18); ctx.fill(); ctx.stroke();
+
+    // Armored bumper
+    ctx.fillStyle = '#334155';
+    ctx.beginPath(); ctx.roundRect(-46, 12, 92, 14, 8); ctx.fill(); ctx.stroke();
+
+    // Dome & angry eyes
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath(); ctx.roundRect(-30, -28, 60, 18, 9); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = (Math.floor(animT * 10) % 2 === 0) ? '#fde047' : '#ef4444';
+    ctx.beginPath(); ctx.arc(-12, -19, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(12, -19, 5, 0, Math.PI * 2); ctx.fill();
+
+    // Boss HP bar
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-44, -44, 88, 10);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-42, -42, 84 * (b.hp / b.maxHp), 6);
+    ctx.restore();
+  }
+
+  function drawScenery(theme, cam, t) {
+    ctx.save();
+    const isDark = theme.kind === 'night' || theme.kind === 'boss';
+
+    // Distant ambient glow / sun / moon
+    if (isDark) {
+      ctx.fillStyle = '#fef08a';
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath(); ctx.arc(490, 95, 34, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = theme.sky1;
+      ctx.beginPath(); ctx.arc(504, 86, 30, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      // Twinkling stars
+      for (let i = 0; i < 28; i++) {
+        const sx = (i * 73 + 19) % W;
+        const sy = ((i * 89) - cam * 0.12) % H;
+        const yy = sy < 0 ? sy + H : sy;
+        const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * 2 + i));
+        ctx.fillStyle = `rgba(255,255,255,${tw.toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(sx, yy, (i % 3 === 0) ? 2.4 : 1.4, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath(); ctx.arc(120, 110, 72, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath(); ctx.arc(120, 110, 44, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Subtle vertical wallpaper / architectural columns
+    const colW = 75;
+    for (let x = 0; x < W; x += colW) {
+      ctx.fillStyle = isDark ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.16)';
+      if ((x / colW) % 2 === 0) ctx.fillRect(x, 0, colW, H);
+    }
+
+    // Parallax windows / frames / shelves
+    const bandH = 260;
+    const startBand = Math.floor((cam * 0.3) / bandH) - 1;
+    for (let b = startBand; b <= startBand + 4; b++) {
+      const by = b * bandH - cam * 0.3;
+      if (by > H + 120 || by < -220) continue;
+
+      if (theme.kind === 'kitchen' || theme.kind === 'laundry') {
+        // Subway tile strip
+        ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
+        ctx.lineWidth = 1.5;
+        for (let ty = by; ty < by + 76; ty += 19) {
+          ctx.beginPath(); ctx.moveTo(0, ty); ctx.lineTo(W, ty); ctx.stroke();
+          for (let tx = ((ty / 19) % 2 ? 24 : 0); tx < W; tx += 48) {
+            ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx, ty + 19); ctx.stroke();
+          }
+        }
+        // Hanging utensils / bubbles
+        if (theme.kind === 'kitchen') {
+          ctx.fillStyle = 'rgba(146,64,14,0.22)';
+          ctx.fillRect(85, by + 110, 120, 10);
+          ctx.fillRect(390, by + 150, 130, 10);
+          ctx.fillStyle = 'rgba(234,88,12,0.35)';
+          ctx.beginPath(); ctx.roundRect(102, by + 84, 24, 26, 4); ctx.fill();
+          ctx.beginPath(); ctx.roundRect(140, by + 78, 22, 32, 4); ctx.fill();
+          ctx.fillStyle = 'rgba(14,165,233,0.35)';
+          ctx.beginPath(); ctx.roundRect(410, by + 122, 26, 28, 4); ctx.fill();
+        } else {
+          for (let k = 0; k < 6; k++) {
+            const bx = 60 + k * 95 + Math.sin(t * 2 + k + b) * 10;
+            const bby = by + 95 + ((k * 37) % 80);
+            ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(bx, bby, 12 + (k % 3) * 5, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+            ctx.fill();
+          }
+        }
+      } else if (theme.kind === 'library') {
+        // Tall bookshelves with colorful book spines
+        ctx.fillStyle = 'rgba(88,28,135,0.18)';
+        ctx.fillRect(35, by + 20, 150, 180);
+        ctx.fillRect(415, by + 40, 150, 160);
+        const cols = ['#ec4899', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6'];
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 8; c++) {
+            ctx.fillStyle = cols[(c + r + Math.abs(b)) % cols.length];
+            ctx.globalAlpha = 0.38;
+            ctx.fillRect(44 + c * 17, by + 35 + r * 55, 13, 40 - (c % 3) * 6);
+            ctx.fillRect(424 + c * 17, by + 55 + r * 48, 13, 36 - (c % 2) * 7);
+          }
+        }
+        ctx.globalAlpha = 1;
+      } else if (theme.kind === 'garden' || theme.kind === 'greenhouse') {
+        // Vines & potted plants
+        ctx.strokeStyle = 'rgba(22,101,52,0.28)';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(60, by); ctx.quadraticCurveTo(90, by + 110, 48, by + 210); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(540, by); ctx.quadraticCurveTo(510, by + 120, 550, by + 220); ctx.stroke();
+        for (let f = 0; f < 4; f++) {
+          ctx.fillStyle = theme.kind === 'garden' ? 'rgba(244,114,182,0.45)' : 'rgba(132,204,22,0.45)';
+          ctx.beginPath(); ctx.arc(58 + (f % 2) * 20, by + 40 + f * 48, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(532 + (f % 2) * 14, by + 50 + f * 46, 9, 0, Math.PI * 2); ctx.fill();
+        }
+      } else {
+        // Cozy framed windows with curtains / silhouettes
+        ctx.fillStyle = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.45)';
+        ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.12)';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.roundRect(70, by + 40, 120, 110, 10); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(410, by + 40, 120, 110, 10); ctx.fill(); ctx.stroke();
+        // Window mullions
+        ctx.beginPath(); ctx.moveTo(130, by + 40); ctx.lineTo(130, by + 150); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(70, by + 95); ctx.lineTo(190, by + 95); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(470, by + 40); ctx.lineTo(470, by + 150); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(410, by + 95); ctx.lineTo(530, by + 95); ctx.stroke();
+      }
+    }
+
+    // Soft side framing pillars so the tower feels grounded
+    const pGradL = ctx.createLinearGradient(0, 0, 26, 0);
+    pGradL.addColorStop(0, isDark ? 'rgba(15,23,42,0.55)' : 'rgba(0,0,0,0.12)');
+    pGradL.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = pGradL;
+    ctx.fillRect(0, 0, 26, H);
+
+    const pGradR = ctx.createLinearGradient(W - 26, 0, W, 0);
+    pGradR.addColorStop(0, 'rgba(0,0,0,0)');
+    pGradR.addColorStop(1, isDark ? 'rgba(15,23,42,0.55)' : 'rgba(0,0,0,0.12)');
+    ctx.fillStyle = pGradR;
+    ctx.fillRect(W - 26, 0, 26, H);
+
+    ctx.restore();
+  }
+
+  // --- Render ---
+  function render() {
+    const theme = THEMES[(currentLevel - 1) % THEMES.length];
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, theme.sky1);
+    grad.addColorStop(1, theme.sky2);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Rich layered parallax scenery per theme
+    drawScenery(theme, camY, animT);
+
+    ctx.save();
+    ctx.translate(0, -camY);
+
+    // Platforms
+    for (const p of platforms) {
+      if (p.y + p.h < camY - 40 || p.y > camY + H + 40) continue;
+      if (p.type === 'box' && p.state === 'gone') {
+        // Ghost outline + regeneration bar
+        const pct = 1 - (p.timer / 2.4);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.setLineDash([6, 5]);
+        ctx.lineWidth = 2;
+        ctx.strokeRect(p.x, p.y, p.w, p.h);
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.75)';
+        ctx.fillRect(p.x + 4, p.y + p.h - 6, (p.w - 8) * Math.max(0, pct), 4);
+        ctx.restore();
+        continue;
+      }
+
+      const sx = (p.state === 'shaking') ? Math.sin(animT * 60) * 3.5 : 0;
+      ctx.fillStyle = p.type === 'bounce' ? '#0284c7' : (p.type === 'box' ? '#b45309' : theme.plat);
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.roundRect(p.x + sx, p.y, p.w, p.h, 6); ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = p.type === 'bounce' ? '#7dd3fc' : (p.type === 'box' ? '#fbbf24' : theme.platTop);
+      ctx.beginPath(); ctx.roundRect(p.x + sx + 2, p.y + 2, p.w - 4, 6, 3); ctx.fill();
+      // Subtle rivets / weave detail
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      for (let rx = p.x + sx + 14; rx < p.x + sx + p.w - 10; rx += 22) {
+        ctx.beginPath(); ctx.arc(rx, p.y + p.h - 6, 2, 0, Math.PI * 2); ctx.fill();
+      }
+
+      if (p.check) {
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(p.x + p.w / 2 - 2, p.y - 26, 4, 26);
+        ctx.beginPath();
+        ctx.moveTo(p.x + p.w / 2 + 2, p.y - 26);
+        ctx.lineTo(p.x + p.w / 2 + 20, p.y - 19);
+        ctx.lineTo(p.x + p.w / 2 + 2, p.y - 12);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+
+    // Treats (Croquetas)
+    for (const tr of treats) {
+      if (tr.got || tr.y < camY - 30 || tr.y > camY + H + 30) continue;
+      const bob = Math.sin(animT * 4 + tr.x) * 3;
+      ctx.fillStyle = '#d97706';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(tr.x, tr.y + bob, tr.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath(); ctx.arc(tr.x - 2, tr.y + bob - 2, 3, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Powerups
+    const pIcons = { turbo: '🐟', shield: '🌿', magnet: '🧲', feather: '🪶', life: '❤️' };
+    for (const pw of powerups) {
+      if (pw.got || pw.y < camY - 40 || pw.y > camY + H + 40) continue;
+      const bob = Math.sin(animT * 3.5 + pw.x) * 4;
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(pw.x, pw.y + bob, 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.font = '18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(pIcons[pw.kind], pw.x, pw.y + bob + 1);
+    }
+
+    // Goal (Latita Dorada)
+    if (goal) {
+      const gy = goal.y + Math.sin(animT * 4) * 4;
+      ctx.fillStyle = goal.locked ? '#64748b' : '#f59e0b';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(goal.x, gy, goal.w, goal.h, 8); ctx.fill(); ctx.stroke();
+      ctx.font = '26px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(goal.locked ? '🔒' : '🥫', goal.x + goal.w / 2, gy + goal.h / 2 + 1);
+    }
+
+    // Enemies
+    for (const e of enemies) {
+      if (e.alive && e.y > camY - 60 && e.y < camY + H + 60) drawEnemy(e);
+    }
+
+    // Boss
+    if (boss && boss.alive) drawBoss(boss);
+
+    // Player
+    if (player.invuln <= 0 || Math.floor(animT * 16) % 2 === 0) {
+      const st = !player.grounded ? 'jump' : (Math.abs(player.vx) > 25 ? 'run' : 'idle');
+      drawCat(ctx, getCat(), player.x, player.y, player.w, player.h, player.facing, animT, st);
+      if (player.powShield > 0) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(player.x + player.w / 2, player.y + player.h / 2, 28, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // Particles
+    for (const pt of particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Floating texts (+1 Vida, etc.)
+    for (const ft of floatTexts) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+      ctx.font = 'bold 18px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 4;
+      ctx.strokeText(ft.text, ft.x, ft.y);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // --- HUD ---
+  function updateHUD() {
+    const cat = getCat();
+    document.getElementById('hudCat').textContent = `🐱 ${cat.name} · ${cat.powerName}`;
+    document.getElementById('hudLvl').textContent = `Nivel ${currentLevel}/10`;
+    document.getElementById('hudScore').textContent = `🍪 ${score}`;
+    document.getElementById('hudLives').textContent = '❤️'.repeat(Math.max(0, lives));
+    const alt = Math.max(0, Math.min(100, Math.round((1 - (player.y / (towerH - 120))) * 100)));
+    document.getElementById('hudAlt').textContent = `${alt}%`;
+
+    const pEl = document.getElementById('hudPow');
+    const active = [];
+    if (player.powTurbo > 0) active.push(`🐟${Math.ceil(player.powTurbo)}s`);
+    if (player.powShield > 0) active.push(`🌿${Math.ceil(player.powShield)}s`);
+    if (player.powMagnet > 0) active.push(`🧲${Math.ceil(player.powMagnet)}s`);
+    if (player.powFeather > 0) active.push(`🪶${Math.ceil(player.powFeather)}s`);
+    if (active.length) {
+      pEl.style.display = 'inline-flex';
+      pEl.textContent = active.join(' ');
+    } else {
+      pEl.style.display = 'none';
+    }
+  }
+
+  // --- Trivia ---
+  function openTrivia() {
+    mode = 'trivia';
+    const tr = TRIVIA[(currentLevel - 1) % TRIVIA.length];
+    document.getElementById('triviaTag').textContent = `🧠 TRIVIA MICHI · NIVEL ${currentLevel}`;
+    document.getElementById('triviaQ').textContent = tr.q;
+    const optsEl = document.getElementById('triviaOpts');
+    const fbEl = document.getElementById('triviaFb');
+    const nextBtn = document.getElementById('btnNextLvl');
+    optsEl.innerHTML = '';
+    fbEl.classList.add('hidden');
+    nextBtn.classList.add('hidden');
+
+    tr.opts.forEach((opt, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'trivia-opt';
+      b.textContent = opt;
+      b.onclick = () => {
+        const all = optsEl.querySelectorAll('button');
+        all.forEach(x => x.disabled = true);
+        if (idx === tr.a) {
+          b.classList.add('correct');
+          score += 100;
+          save.stars[currentLevel] = 3;
+          beep(720, 0.16, 'triangle', 0.1, 250);
+          fbEl.textContent = `✅ ¡Correcto! +100 pts. ${tr.info}`;
+        } else {
+          b.classList.add('wrong');
+          all[tr.a].classList.add('correct');
+          save.stars[currentLevel] = Math.max(save.stars[currentLevel] || 0, 2);
+          beep(210, 0.18, 'sawtooth', 0.08, -70);
+          fbEl.textContent = `❌ Casi... ${tr.info}`;
+        }
+        saveData(save);
+        fbEl.classList.remove('hidden');
+        nextBtn.textContent = currentLevel < 10 ? 'SIGUIENTE NIVEL ➜' : '🏆 VER FINAL';
+        nextBtn.classList.remove('hidden');
+      };
+      optsEl.appendChild(b);
+    });
+
+    document.getElementById('triviaOverlay').classList.remove('hidden');
+  }
+
+  document.getElementById('btnNextLvl').onclick = () => {
+    document.getElementById('triviaOverlay').classList.add('hidden');
+    if (currentLevel < 10) {
+      currentLevel++;
+      startGame(currentLevel);
+    } else {
+      mode = 'win';
+      document.getElementById('endTitle').textContent = '🏆 ¡CAMPEÓN DE TORRE MICHIS!';
+      document.getElementById('endMsg').textContent = `Completaste los 10 niveles con ${getCat().name}. Puntaje final: ${score}.`;
+      document.getElementById('endOverlay').classList.remove('hidden');
+    }
+  };
+
+  // --- Menu UI ---
+  const previewCanvases = [];
+  function renderMenu() {
+    const catsGrid = document.getElementById('catsGrid');
+    catsGrid.innerHTML = '';
+    previewCanvases.length = 0;
+
+    CATS.forEach(cat => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cat-card' + (cat.id === selectedCatId ? ' selected' : '');
+      btn.innerHTML = `
+        <span class="cat-badge">ELEGIDO</span>
+        <canvas width="64" height="64"></canvas>
+        <div class="cat-name">${cat.name}</div>
+        <div class="cat-power">${cat.powerName}</div>
+      `;
+      const pc = btn.querySelector('canvas');
+      previewCanvases.push({ ctx: pc.getContext('2d'), cat });
+      btn.onclick = () => {
+        selectedCatId = cat.id;
+        save.cat = cat.id;
+        saveData(save);
+        beep(520, 0.08, 'triangle', 0.07, 120);
+        renderMenu();
+      };
+      catsGrid.appendChild(btn);
+    });
+
+    const levelsGrid = document.getElementById('levelsGrid');
+    levelsGrid.innerHTML = '';
+    for (let i = 1; i <= 10; i++) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lvl-btn' + (i === currentLevel ? ' active' : '') + (i === 10 ? ' boss' : '');
+      const st = save.stars[i] || 0;
+      b.innerHTML = `<span>${i === 10 ? '👑 10' : i}</span><span class="lvl-stars">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</span>`;
+      b.onclick = () => {
+        currentLevel = i;
+        document.getElementById('btnPlay').textContent = `¡JUGAR NIVEL ${currentLevel}!`;
+        beep(440, 0.06, 'sine', 0.06, 80);
+        renderMenu();
+      };
+      levelsGrid.appendChild(b);
+    }
+    document.getElementById('btnPlay').textContent = `¡JUGAR NIVEL ${currentLevel}!`;
+    updateHUD();
+  }
+
+  function startGame(lvl) {
+    currentLevel = lvl;
+    lives = 3;
+    nextLifeScore = score + 200;
+    buildLevel(lvl);
+    mode = 'play';
+    document.getElementById('menuOverlay').classList.add('hidden');
+    document.getElementById('triviaOverlay').classList.add('hidden');
+    document.getElementById('endOverlay').classList.add('hidden');
+    updateHUD();
+  }
+
+  document.getElementById('btnPlay').onclick = () => startGame(currentLevel);
+  document.getElementById('btnRetry').onclick = () => startGame(currentLevel);
+  document.getElementById('btnMenu').onclick = () => {
+    mode = 'menu';
+    document.getElementById('triviaOverlay').classList.add('hidden');
+    document.getElementById('endOverlay').classList.add('hidden');
+    document.getElementById('menuOverlay').classList.remove('hidden');
+    renderMenu();
+  };
+  document.getElementById('btnEndMenu').onclick = document.getElementById('btnMenu').onclick;
+  document.getElementById('btnMute').onclick = () => {
+    muted = !muted;
+    document.getElementById('btnMute').textContent = muted ? '🔇' : '🔊';
+  };
+
+  // --- Main loop ---
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+
+    update(dt);
+    render();
+
+    // Animate cat previews while on menu
+    if (mode === 'menu') {
+      for (const p of previewCanvases) {
+        p.ctx.clearRect(0, 0, 64, 64);
+        drawCat(p.ctx, p.cat, 15, 16, 34, 36, 1, animT, 'idle');
+      }
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  renderMenu();
+  buildLevel(1);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
