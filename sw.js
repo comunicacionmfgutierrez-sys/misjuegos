@@ -1,4 +1,5 @@
-const CACHE_NAME = 'arcade-leandro-v20';
+
+const CACHE_NAME = 'arcade-leandro-v21';
 
 const CORE_ASSETS = [
   './',
