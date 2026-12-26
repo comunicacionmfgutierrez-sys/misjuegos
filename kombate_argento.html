@@ -1010,17 +1010,6 @@
       ctx.ellipse(u.x, 616, 56 * wScale, 14, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Aura dorada si tiene el poder especial listo
-      if (u.specialCd <= 0) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(245, 197, 66, 0.35)';
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.ellipse(u.x, groundY - 120 * scaleH, 68 * wScale, 118 * scaleH, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
       ctx.save();
       ctx.translate(u.x, groundY);
       ctx.scale(u.facing, 1);
