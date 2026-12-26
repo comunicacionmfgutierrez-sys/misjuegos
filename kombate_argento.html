@@ -350,11 +350,44 @@
     const TOWERS = [4, 6, 8];
     const SPECIAL_COOLDOWN = 1.0;
 
+    // Recorta automáticamente el fondo sólido de los PNG (usando el color de la esquina)
+    function makeTransparentPortrait(img) {
+      try {
+        const c = document.createElement('canvas');
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h) return img;
+        c.width = w;
+        c.height = h;
+        const g = c.getContext('2d');
+        g.drawImage(img, 0, 0);
+        const data = g.getImageData(0, 0, w, h);
+        const d = data.data;
+        // Color de fondo tomado de la esquina superior izquierda
+        const br = d[0], bg = d[1], bb = d[2], ba = d[3];
+        if (ba > 20) {
+          const tol = 38;
+          for (let i = 0; i < d.length; i += 4) {
+            const dr = Math.abs(d[i] - br);
+            const dg = Math.abs(d[i + 1] - bg);
+            const db = Math.abs(d[i + 2] - bb);
+            if (dr < tol && dg < tol && db < tol) {
+              d[i + 3] = 0;
+            }
+          }
+          g.putImageData(data, 0, 0);
+        }
+        return c;
+      } catch (_) {
+        return img;
+      }
+    }
+
     const imgCache = {};
     function loadPortraitCandidate(id, paths, idx, cb) {
       if (idx >= paths.length) { cb(null); return; }
       const img = new Image();
-      img.onload = () => cb(img);
+      img.onload = () => cb(makeTransparentPortrait(img));
       img.onerror = () => loadPortraitCandidate(id, paths, idx + 1, cb);
       img.src = paths[idx];
     }
@@ -1195,9 +1228,7 @@
       // Brazo trasero
       const sleeveBack = isEnPedo ? '#f4f6f8' : (isSusana ? '#f5a8c8' : (isF ? skin : u.f.color));
       drawLimb(isF ? -25 * wScale : -34 * wScale, shoulderY + 14, isF ? -38 * wScale : -46 * wScale, shoulderY + 56 * scaleH, isF ? 16 * wScale : 22 * wScale, sleeveBack);
-      drawLimb(isF ? -38 * wScale : -46 * wScale, shoulderY + 56 * scaleH, isF ? -24 * wScale : -30 * wScale, shoulderY + 76 * scaleH, isF ? 14 * wScale : 18 * wScale, skin);
-
-      // Cuello y Cabeza (usa tu PNG recortado limpio dentro de un óvalo con borde dorado)
+      // Cuello y Cabeza (usa tu PNG sin círculo ni borde, con fondo transparentado)
       ctx.fillStyle = skin;
       ctx.strokeStyle = darkOutline;
       ctx.lineWidth = 3;
@@ -1205,33 +1236,35 @@
       ctx.fill(); ctx.stroke();
 
       const headY = shoulderY - 56;
-      const headW = 66;
-      const headH = 74;
-      ctx.save();
-      ctx.beginPath();
-      ctx.ellipse(0, headY, headW / 2, headH / 2, 0, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.fillStyle = u.f.color;
-      ctx.fill();
-      ctx.clip();
+      const headW = 76;
+      const headH = 82;
       if (img) {
-        // Encuadra la parte superior del PNG para que siempre se vea la cara
-        const iw = img.naturalWidth || 100;
-        const ih = img.naturalHeight || 100;
-        const srcSize = Math.min(iw, ih) * 0.78;
-        ctx.drawImage(img, (iw - srcSize) / 2, 0, srcSize, srcSize, -headW / 2, headY - headH / 2, headW, headH);
+        const iw = img.width || img.naturalWidth || 100;
+        const ih = img.height || img.naturalHeight || 100;
+        const srcSize = Math.min(iw, ih) * 0.72;
+        ctx.drawImage(
+          img,
+          (iw - srcSize) / 2,
+          0,
+          srcSize,
+          srcSize,
+          -headW / 2,
+          headY - headH / 2,
+          headW,
+          headH
+        );
       } else {
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(0, headY, headW / 2, headH / 2, 0, 0, Math.PI * 2);
+        ctx.fillStyle = u.f.color;
+        ctx.fill();
         ctx.fillStyle = '#111';
         ctx.font = '900 20px Segoe UI, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(u.f.short, 0, headY + 7);
+        ctx.restore();
       }
-      ctx.restore();
-      ctx.strokeStyle = u.hurtTimer > 0 ? '#ff6b6b' : '#f5c542';
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.ellipse(0, headY, headW / 2, headH / 2, 0, 0, Math.PI * 2);
-      ctx.stroke();
 
       // Brazo delantero (se estira al pegar piña o lanzar el especial)
       const isPunch = u.attackTimer > 0 && (u.attackType === 'punch' || u.attackType === 'special');
