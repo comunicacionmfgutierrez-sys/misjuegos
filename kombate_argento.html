@@ -330,9 +330,9 @@
       { id: 'messi', name: 'Lionel Messi', short: 'LEO', color: '#74acdf', accent: '#f5c542', h: 0.98, w: 0.98, special: "ANDÁ PA' ALLÁ", quotes: ['¿Qué mirás, bobo?', "Andá pa' allá, bobo.", 'Tranquilo, vamos paso a paso.'] },
       { id: 'viale', name: 'Mauro Viale', short: 'MV', color: '#d8c8a8', accent: '#4a3525', h: 1.12, w: 0.88, special: 'ARREPENTIMIENTO', quotes: ['Usted se tiene que arrepentir de lo que dijo.', 'A ver si nos entendemos.', '¡No me grite!'] },
       { id: 'samid', name: 'Alberto Samid', short: 'AS', color: '#f7a8b8', accent: '#333344', h: 0.92, w: 1.24, special: 'BARBARIDAD', quotes: ['Usted avaló la bomba.', '¿Cómo va a decir semejante barbaridad?', '¡Venga para acá!'] },
-      { id: 'moria', name: 'Moria Casán', short: 'MC', color: '#00a896', accent: '#111111', h: 1.04, w: 0.96, special: '¿QUIÉNES SON?', quotes: ['¿Quiénes son?', '¡Si querés llorar, llorá!', 'Decorado de cartón pintado.'] },
-      { id: 'susana', name: 'Susana Giménez', short: 'SG', color: '#f5d061', accent: '#ff99c8', h: 1.03, w: 0.98, special: '¿VIVO?', quotes: ['¿Vivo?', '¡Hola Susana!', '¡Me muero!'] },
-      { id: 'enpedo', name: 'Chica "En Pedo"', short: 'EP', color: '#e63946', accent: '#f1faee', h: 0.97, w: 0.90, special: 'CORCHO DE SIDRA', quotes: ['La Navidad la paso... en pedo.', 'Vine a último momento al shopping.', '¿Salió en vivo?'] },
+      { id: 'moria', name: 'Moria Casán', short: 'MC', color: '#00a896', accent: '#111111', h: 1.04, w: 0.96, isFemale: true, special: '¿QUIÉNES SON?', quotes: ['¿Quiénes son?', '¡Si querés llorar, llorá!', 'Decorado de cartón pintado.'] },
+      { id: 'susana', name: 'Susana Giménez', short: 'SG', color: '#f5d061', accent: '#ff99c8', h: 1.03, w: 0.98, isFemale: true, special: '¿VIVO?', quotes: ['¿Vivo?', '¡Hola Susana!', '¡Me muero!'] },
+      { id: 'enpedo', name: 'Chica "En Pedo"', short: 'EP', color: '#e63946', accent: '#f1faee', h: 0.97, w: 0.90, isFemale: true, special: 'CORCHO DE SIDRA', quotes: ['La Navidad la paso... en pedo.', 'Vine a último momento al shopping.', '¿Salió en vivo?'] },
       { id: 'boletero', name: 'El Boletero', short: 'EB', color: '#2b4570', accent: '#a8dadc', h: 0.99, w: 1.16, special: '¡ATIENDO BOLUDOS!', quotes: ['¡Atiendo boludos!', '¿No te das cuenta de que atiendo boludos?', 'Decí adónde vas.'] }
     ];
 
@@ -452,6 +452,9 @@
     let roundTimeout = null;
     let projectiles = [];
     let effects = [];
+    let shakeTime = 0;
+    let shakeMag = 0;
+    let particles = [];
 
     function setDialogue(fighter, text) {
       document.getElementById('dlgName').textContent = fighter ? fighter.name.toUpperCase() : 'SISTEMA';
@@ -532,6 +535,8 @@
       p2 = createUnit(f2, 980, -1);
       projectiles = [];
       effects = [];
+      particles = [];
+      shakeTime = 0;
       roundTimer = 99; timerAcc = 0; state = 'fight';
       bannerText = (p1Wins === 1 && p2Wins === 1) ? 'FINAL ROUND' : `ROUND ${roundNum}`;
       bannerTimer = 1.6;
@@ -675,17 +680,20 @@
         if (hitX && hitY) {
           let dmg = def.block ? 6 : 22;
           def.hp = Math.max(0, def.hp - dmg);
-          def.hurtTimer = 0.28;
-          def.x += Math.sign(pr.vx) * 42;
-          effects.push({
-            x: def.x,
-            y: 470 + def.y,
-            r: 18,
-            maxR: 130,
-            color: '#f5c542',
-            life: 0.36,
-            maxLife: 0.36
-          });
+        def.hurtTimer = 0.28;
+        def.x += Math.sign(pr.vx) * 42;
+        shakeTime = 0.22;
+        shakeMag = 10;
+        spawnSparks(def.x, 470 + def.y, '#f5c542', 14);
+        effects.push({
+          x: def.x,
+          y: 470 + def.y,
+          r: 18,
+          maxR: 130,
+          color: '#f5c542',
+          life: 0.36,
+          maxLife: 0.36
+        });
           playTone(95, 0.14, 'sawtooth', 0.1);
           projectiles.splice(i, 1);
           continue;
@@ -701,6 +709,17 @@
         ef.life -= dt;
         ef.r += ((ef.maxR - ef.r) * Math.min(1, dt * 10));
         if (ef.life <= 0) effects.splice(i, 1);
+      }
+
+      // Actualizar partículas y screen shake
+      if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 900 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
       }
 
       if (p1.hp <= 0 || p2.hp <= 0 || roundTimer <= 0) {
@@ -735,11 +754,37 @@
         def.hp = Math.max(0, def.hp - dmg);
         def.hurtTimer = 0.2;
         def.x += att.facing * 26;
+        shakeTime = 0.1;
+        shakeMag = att.attackType === 'kick' ? 6 : 4;
+        spawnSparks((att.x + def.x) / 2, 480 + def.y, att.f.accent, 8);
         playTone(110, 0.09, 'triangle', 0.08);
       }
     }
 
+    function spawnSparks(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 140 + Math.random() * 340;
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 160,
+          r: 3 + Math.random() * 4,
+          color: i % 2 === 0 ? color : '#fff',
+          life: 0.25 + Math.random() * 0.25,
+          maxLife: 0.5
+        });
+      }
+    }
+
     function draw() {
+      ctx.save();
+      if (shakeTime > 0) {
+        const sx = (Math.random() - 0.5) * 2 * shakeMag;
+        const sy = (Math.random() - 0.5) * 2 * shakeMag;
+        ctx.translate(sx, sy);
+      }
+
       const g = ctx.createLinearGradient(0, 0, 0, 720);
       g.addColorStop(0, currentStage.sky1);
       g.addColorStop(0.75, currentStage.sky2);
@@ -750,8 +795,19 @@
 
       drawStageArt(currentStage.name);
 
+      // Piso con perspectiva sutil
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillRect(0, 540, 1280, 180);
       ctx.fillStyle = currentStage.accent;
       ctx.fillRect(0, 540, 1280, 4);
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 2;
+      for (let i = -3; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(640 + i * 110, 544);
+        ctx.lineTo(640 + i * 280, 720);
+        ctx.stroke();
+      }
 
       if (p1 && p2) {
         drawUnit(p1);
@@ -761,13 +817,14 @@
       }
 
       if (bannerTimer > 0 && bannerText) {
-        ctx.fillStyle = 'rgba(0,0,0,0.58)';
+        ctx.fillStyle = 'rgba(0,0,0,0.62)';
         ctx.fillRect(0, 290, 1280, 110);
         ctx.fillStyle = '#f5c542';
         ctx.font = '900 58px Segoe UI, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(bannerText, 640, 365);
       }
+      ctx.restore();
     }
 
     function drawStageArt(name) {
@@ -834,126 +891,404 @@
         ctx.fillStyle = '#0f172a';
         const blds = [
           [40, 240, 130], [200, 190, 110], [360, 280, 140],
-          [780, 260, 140], [950, 180, 120], [1100, 230, 140]
+          [780, 260, 140], [950, 200, 120], [1100, 250, 140]
         ];
         blds.forEach(([bx, by, bw]) => ctx.fillRect(bx, by, bw, 540 - by));
         // Obelisco central
         ctx.fillStyle = '#e2e8f0';
         ctx.beginPath();
-        ctx.moveTo(615, 540); ctx.lineTo(626, 110); ctx.lineTo(640, 72);
-        ctx.lineTo(654, 110); ctx.lineTo(665, 540); ctx.closePath(); ctx.fill();
+        ctx.moveTo(640, 80);
+        ctx.lineTo(668, 120);
+        ctx.lineTo(676, 540);
+        ctx.lineTo(604, 540);
+        ctx.lineTo(612, 120);
+        ctx.closePath();
+        ctx.fill();
       } else if (name === 'Calle Corrientes') {
-        // Marquesinas de teatros
-        ctx.fillStyle = '#1e1b4b';
-        ctx.fillRect(0, 230, 1280, 310);
-        const signs = [['#ec4899', 80], ['#f59e0b', 330], ['#38bdf8', 600], ['#a855f7', 890]];
-        signs.forEach(([col, sx]) => {
-          ctx.fillStyle = col;
+        // Marquesinas luminosas
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(0, 220, 1280, 320);
+        const marquees = [
+          { x: 70, y: 260, w: 240, h: 70, c: '#f472b6' },
+          { x: 380, y: 240, w: 220, h: 65, c: '#f5c542' },
+          { x: 690, y: 255, w: 230, h: 68, c: '#38bdf8' },
+          { x: 980, y: 270, w: 230, h: 64, c: '#a78bfa' }
+        ];
+        marquees.forEach(m => {
+          ctx.fillStyle = m.c;
           ctx.globalAlpha = 0.78;
-          ctx.fillRect(sx, 270, 190, 70);
+          ctx.fillRect(m.x, m.y, m.w, m.h);
           ctx.globalAlpha = 1;
         });
       } else if (name === 'Purmamarca') {
         // Cerro de los Siete Colores
-        const bands = [
-          ['#c44536', 250], ['#e07a5f', 300], ['#f2cc8f', 350],
-          ['#a0522d', 400], ['#8d5524', 450], ['#5c3d2e', 495]
+        const layers = [
+          { y: 250, c: '#c97b63' },
+          { y: 310, c: '#a84e3d' },
+          { y: 365, c: '#e09f3e' },
+          { y: 420, c: '#6b705c' },
+          { y: 470, c: '#8d5524' }
         ];
-        bands.forEach(([col, topY], idx) => {
-          ctx.fillStyle = col;
+        layers.forEach((l, i) => {
+          ctx.fillStyle = l.c;
           ctx.beginPath();
           ctx.moveTo(0, 540);
-          ctx.lineTo(220, topY + (idx % 2) * 18);
-          ctx.lineTo(480, topY + 26);
-          ctx.lineTo(740, topY - 12);
-          ctx.lineTo(1040, topY + 32);
-          ctx.lineTo(1280, topY + 12);
+          ctx.lineTo(0, l.y + 40);
+          ctx.quadraticCurveTo(320, l.y - 30 - i * 5, 640, l.y + 20);
+          ctx.quadraticCurveTo(960, l.y - 45, 1280, l.y + 30);
           ctx.lineTo(1280, 540);
           ctx.closePath();
           ctx.fill();
         });
       } else if (name === 'Bariloche') {
         // Montañas nevadas
-        const peaks = [[0, 540, 240, 190, 520, 540], [320, 540, 640, 140, 960, 540], [760, 540, 1060, 200, 1280, 540]];
-        peaks.forEach(([x1, y1, px, py, x2, y2]) => {
-          ctx.fillStyle = '#334155';
-          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(px, py); ctx.lineTo(x2, y2); ctx.closePath(); ctx.fill();
-          ctx.fillStyle = '#f8fafc';
-          ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - 58, py + 92); ctx.lineTo(px + 58, py + 92); ctx.closePath(); ctx.fill();
-        });
+        ctx.fillStyle = '#334e68';
+        ctx.beginPath();
+        ctx.moveTo(0, 540); ctx.lineTo(240, 210); ctx.lineTo(520, 420);
+        ctx.lineTo(820, 170); ctx.lineTo(1120, 390); ctx.lineTo(1280, 240);
+        ctx.lineTo(1280, 540); ctx.closePath(); ctx.fill();
+        // Nieve en picos
+        ctx.fillStyle = '#f0f4f8';
+        ctx.beginPath();
+        ctx.moveTo(240, 210); ctx.lineTo(185, 290); ctx.lineTo(295, 290); ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(820, 170); ctx.lineTo(750, 265); ctx.lineTo(890, 265); ctx.closePath(); ctx.fill();
         // Lago Nahuel Huapi
-        ctx.fillStyle = '#0284c7';
-        ctx.globalAlpha = 0.5;
-        ctx.fillRect(0, 505, 1280, 35);
-        ctx.globalAlpha = 1;
+        ctx.fillStyle = 'rgba(72, 149, 239, 0.45)';
+        ctx.fillRect(0, 480, 1280, 60);
       }
       ctx.restore();
     }
 
     function drawUnit(u) {
+      const now = performance.now() / 1000;
       const groundY = 610 + u.y;
       const scaleH = u.f.h * (u.crouch ? 0.72 : 1);
-      const bodyW = 68 * u.f.w;
-      const bodyH = 115 * scaleH;
-      const headR = 34;
+      const wScale = u.f.w;
+      const isF = !!u.f.isFemale;
+      const skin = '#f1c2a0';
+      const darkOutline = 'rgba(16, 16, 24, 0.78)';
+      const breathe = Math.sin(now * 4 + (u === p1 ? 0 : 1.7)) * 3;
+      const img = getPortraitImg(u.f.id);
 
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      // Sombra en el piso
+      ctx.fillStyle = 'rgba(0,0,0,0.42)';
       ctx.beginPath();
-      ctx.ellipse(u.x, 616, 48 * u.f.w, 12, 0, 0, Math.PI * 2);
+      ctx.ellipse(u.x, 616, 56 * wScale, 14, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Aura dorada si tiene el poder especial listo
+      if (u.specialCd <= 0) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(245, 197, 66, 0.35)';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.ellipse(u.x, groundY - 120 * scaleH, 68 * wScale, 118 * scaleH, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       ctx.save();
       ctx.translate(u.x, groundY);
       ctx.scale(u.facing, 1);
 
-      ctx.fillStyle = '#1f2433';
-      ctx.strokeStyle = '#09090d';
+      // Función auxiliar para dibujar extremidades con forma anatómica suavizada (degradado + contorno fino)
+      function drawLimb(x1, y1, x2, y2, thickness, fill) {
+        const ang = Math.atan2(y2 - y1, x2 - x1);
+        const len = Math.hypot(x2 - x1, y2 - y1);
+        ctx.save();
+        ctx.translate(x1, y1);
+        ctx.rotate(ang);
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = 'rgba(16, 16, 24, 0.72)';
+        ctx.lineWidth = 2.4;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        roundRectPath(-thickness * 0.48, -thickness / 2, len + thickness * 0.96, thickness, thickness / 2);
+        ctx.fill();
+        ctx.stroke();
+        // Sombreado suave para dar volumen redondeado
+        const grad = ctx.createLinearGradient(0, -thickness / 2, 0, thickness / 2);
+        grad.addColorStop(0, 'rgba(255,255,255,0.22)');
+        grad.addColorStop(0.5, 'rgba(255,255,255,0)');
+        grad.addColorStop(1, 'rgba(0,0,0,0.2)');
+        ctx.fillStyle = grad;
+        roundRectPath(-thickness * 0.42, -thickness * 0.46, len + thickness * 0.84, thickness * 0.92, thickness * 0.46);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const hipY = -102 * scaleH;
+      const shoulderY = hipY - 96 * scaleH + breathe;
+      const walkSwing = (u.y === 0 && Math.abs(u.x - 640) >= 0) ? Math.sin(now * 10 + (u === p1 ? 0 : 1.5)) * 10 : 0;
+
+      // Colores de pantalón / piernas según el traje de cada personaje
+      const id = u.f.id;
+      const isEnPedo = id === 'enpedo';
+      const isMoria = id === 'moria';
+      const isSusana = id === 'susana';
+      const isJersey = id === 'maradona' || id === 'messi';
+
+      let legFillBack = '#1d2438';
+      let legFillFront = '#28324c';
+      if (isF) {
+        legFillBack = isEnPedo ? '#274775' : skin;
+        legFillFront = isEnPedo ? '#31588f' : skin;
+      } else if (id === 'viale') {
+        legFillBack = '#b5a382';
+        legFillFront = '#c9b796';
+      } else if (id === 'samid') {
+        legFillBack = '#2b2d3c';
+        legFillFront = '#383b4e';
+      } else if (isJersey) {
+        legFillBack = '#141926';
+        legFillFront = '#1e2538';
+      }
+
+      // Pierna trasera (muslo + pantorrilla + calzado)
+      const isKick = u.attackTimer > 0 && u.attackType === 'kick';
+      const legThigh = isF ? 23 * wScale : 29 * wScale;
+      const legCalf = isF ? 17 * wScale : 22 * wScale;
+
+      drawLimb(-14 * wScale, hipY, -24 * wScale - walkSwing * 0.5, -52 * scaleH, legThigh, legFillBack);
+      drawLimb(-24 * wScale - walkSwing * 0.5, -52 * scaleH, -30 * wScale, -12, legCalf, legFillBack);
+      ctx.fillStyle = isF ? u.f.accent : '#141822'; ctx.strokeStyle = 'rgba(16,16,24,0.75)'; ctx.lineWidth = 2.4;
+      roundRectPath(-40 * wScale, -14, isF ? 36 * wScale : 44 * wScale, 14, 7); ctx.fill(); ctx.stroke();
+
+      // Pierna delantera (se extiende al patear)
+      const kickX = isKick ? 86 * wScale : 24 * wScale + walkSwing * 0.5;
+      const kickY = isKick ? hipY + 12 : -52 * scaleH;
+      drawLimb(12 * wScale, hipY, isKick ? 46 * wScale : 20 * wScale + walkSwing * 0.4, isKick ? hipY + 4 : -52 * scaleH, isF ? 24 * wScale : 30 * wScale, legFillFront);
+      drawLimb(isKick ? 46 * wScale : 20 * wScale + walkSwing * 0.4, isKick ? hipY + 4 : -52 * scaleH, kickX, isKick ? kickY : -12, isF ? 18 * wScale : 24 * wScale, legFillFront);
+      ctx.fillStyle = u.f.accent; ctx.strokeStyle = 'rgba(16,16,24,0.75)'; ctx.lineWidth = 2.4;
+      roundRectPath(kickX - 10, (isKick ? kickY : -14), isF ? 38 * wScale : 46 * wScale, 14, 7); ctx.fill(); ctx.stroke();
+
+      // Torso con trajes diferenciados y contornos más suaves
+      ctx.save();
+      const baseTop = u.hurtTimer > 0 ? '#ff6b6b' : (isEnPedo ? '#f4f6f8' : (isSusana ? '#f5a8c8' : u.f.color));
+      ctx.fillStyle = baseTop;
+      ctx.strokeStyle = 'rgba(16, 16, 24, 0.72)';
+      ctx.lineWidth = 2.8;
+      ctx.lineJoin = 'round';
+
+      if (isF) {
+        const waistY = shoulderY + (hipY - shoulderY) * 0.56;
+        const skirtY = isMoria ? hipY + 56 * scaleH : (isSusana ? hipY + 34 * scaleH : hipY + 6 * scaleH);
+        ctx.beginPath();
+        ctx.moveTo(-27 * wScale, shoulderY + 4);
+        ctx.quadraticCurveTo(0, shoulderY - 8, 27 * wScale, shoulderY + 4);
+        ctx.bezierCurveTo(36 * wScale, shoulderY + 22, 17 * wScale, waistY - 4, 16 * wScale, waistY);
+        ctx.bezierCurveTo(17 * wScale, waistY + 12, 38 * wScale, hipY - 6, isMoria ? 39 * wScale : 34 * wScale, skirtY);
+        ctx.quadraticCurveTo(0, skirtY + (isMoria ? 14 : 8), isMoria ? -39 * wScale : -34 * wScale, skirtY);
+        ctx.bezierCurveTo(-38 * wScale, hipY - 6, -17 * wScale, waistY + 12, -16 * wScale, waistY);
+        ctx.bezierCurveTo(-17 * wScale, waistY - 4, -36 * wScale, shoulderY + 22, -27 * wScale, shoulderY + 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Sombreado redondeado suave en silueta femenina
+        const fg = ctx.createLinearGradient(-34 * wScale, 0, 34 * wScale, 0);
+        fg.addColorStop(0, 'rgba(0,0,0,0.18)');
+        fg.addColorStop(0.42, 'rgba(255,255,255,0.16)');
+        fg.addColorStop(1, 'rgba(0,0,0,0.12)');
+        ctx.fillStyle = fg;
+        ctx.fill();
+
+        if (isMoria) {
+          // Tajo lateral y brillo de vestido de gala
+          ctx.strokeStyle = skin;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(12 * wScale, hipY + 12);
+          ctx.lineTo(18 * wScale, skirtY + 2);
+          ctx.stroke();
+        } else if (isSusana) {
+          // Solapa de blazer rosa y pollera tubo
+          ctx.fillStyle = '#f8d2e2';
+          roundRectPath(-30 * wScale, shoulderY + 2, 60 * wScale, (waistY - shoulderY) + 12, 12);
+          ctx.fill();
+          ctx.strokeStyle = '#d47ea3';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, shoulderY + 4);
+          ctx.lineTo(0, waistY + 10);
+          ctx.stroke();
+        } else if (isEnPedo) {
+          // Cuello en V de remera blanca + cinturón fino
+          ctx.fillStyle = skin;
+          ctx.beginPath();
+          ctx.moveTo(-10 * wScale, shoulderY);
+          ctx.lineTo(0, shoulderY + 18);
+          ctx.lineTo(10 * wScale, shoulderY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#1b1d28';
+          roundRectPath(-18 * wScale, waistY + 12, 36 * wScale, 7, 3);
+          ctx.fill();
+        }
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(-40 * wScale, shoulderY + 2);
+        ctx.quadraticCurveTo(0, shoulderY - 12, 40 * wScale, shoulderY + 2);
+        ctx.quadraticCurveTo(39 * wScale, (shoulderY + hipY) / 2, 30 * wScale, hipY + 8);
+        ctx.quadraticCurveTo(0, hipY + 16, -30 * wScale, hipY + 8);
+        ctx.quadraticCurveTo(-39 * wScale, (shoulderY + hipY) / 2, -40 * wScale, shoulderY + 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Sombreado suave lateral del torso masculino
+        const mg = ctx.createLinearGradient(-40 * wScale, 0, 40 * wScale, 0);
+        mg.addColorStop(0, 'rgba(0,0,0,0.2)');
+        mg.addColorStop(0.45, 'rgba(255,255,255,0.14)');
+        mg.addColorStop(1, 'rgba(0,0,0,0.16)');
+        ctx.fillStyle = mg;
+        ctx.fill();
+
+        // Detalles de traje según el personaje
+        if (isJersey) {
+          // Franjas celeste y blanca de camiseta
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-10 * wScale, shoulderY + 2, 20 * wScale, hipY - shoulderY + 6);
+          ctx.fillStyle = '#4fb3f6';
+          ctx.fillRect(-26 * wScale, shoulderY + 2, 12 * wScale, hipY - shoulderY + 6);
+          ctx.fillRect(14 * wScale, shoulderY + 2, 12 * wScale, hipY - shoulderY + 6);
+        } else if (id === 'viale') {
+          // Camisa blanca y corbata del traje beige
+          ctx.fillStyle = '#f8f9fa';
+          ctx.beginPath();
+          ctx.moveTo(-12 * wScale, shoulderY);
+          ctx.lineTo(0, shoulderY + 34);
+          ctx.lineTo(12 * wScale, shoulderY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#4a3525';
+          ctx.fillRect(-4, shoulderY + 6, 8, 42);
+        } else if (id === 'samid') {
+          // Botones de la camisa rosa
+          ctx.fillStyle = '#333344';
+          for (let i = 0; i < 4; i++) {
+            ctx.beginPath();
+            ctx.arc(0, shoulderY + 18 + i * 18, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          // Cierre de campera (No me quemés / El Boletero)
+          ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(0, shoulderY + 2);
+          ctx.lineTo(0, hipY + 8);
+          ctx.stroke();
+        }
+
+        // Cinturón
+        ctx.fillStyle = '#181820';
+        roundRectPath(-31 * wScale, hipY - 4, 62 * wScale, 9, 4);
+        ctx.fill();
+        ctx.fillStyle = '#f5c542';
+        roundRectPath(-7, hipY - 5, 14, 11, 3);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Brazo trasero
+      const sleeveBack = isEnPedo ? '#f4f6f8' : (isSusana ? '#f5a8c8' : (isF ? skin : u.f.color));
+      drawLimb(isF ? -25 * wScale : -34 * wScale, shoulderY + 14, isF ? -38 * wScale : -46 * wScale, shoulderY + 56 * scaleH, isF ? 16 * wScale : 22 * wScale, sleeveBack);
+      drawLimb(isF ? -38 * wScale : -46 * wScale, shoulderY + 56 * scaleH, isF ? -24 * wScale : -30 * wScale, shoulderY + 76 * scaleH, isF ? 14 * wScale : 18 * wScale, skin);
+
+      // Cuello y Cabeza (usa tu PNG recortado limpio dentro de un óvalo con borde dorado)
+      ctx.fillStyle = skin;
+      ctx.strokeStyle = darkOutline;
       ctx.lineWidth = 3;
-      const legH = 74 * scaleH;
-      roundRectPath(-bodyW * 0.36, -legH, bodyW * 0.31, legH, 10);
-      ctx.fill(); ctx.stroke();
-      roundRectPath(bodyW * 0.05, -legH, bodyW * 0.31, legH, 10);
+      roundRectPath(isF ? -9 : -12, shoulderY - 22, isF ? 18 : 24, 24, 6);
       ctx.fill(); ctx.stroke();
 
-      ctx.fillStyle = u.hurtTimer > 0 ? '#ff6b6b' : u.f.color;
-      roundRectPath(-bodyW * 0.5, -legH - bodyH + 16, bodyW, bodyH, 16);
-      ctx.fill(); ctx.stroke();
-
-      const reach = u.attackTimer > 0 ? (u.attackType === 'special' ? 98 : 70) : 26;
-      ctx.fillStyle = u.f.accent;
-      roundRectPath(bodyW * 0.25, -legH - bodyH + 34, reach, 26, 12);
-      ctx.fill(); ctx.stroke();
-
-      const headY = -legH - bodyH - 12;
-      const img = getPortraitImg(u.f.id);
+      const headY = shoulderY - 56;
+      const headW = 66;
+      const headH = 74;
       ctx.save();
       ctx.beginPath();
-      ctx.arc(0, headY, headR, 0, Math.PI * 2);
+      ctx.ellipse(0, headY, headW / 2, headH / 2, 0, 0, Math.PI * 2);
       ctx.closePath();
-      ctx.fillStyle = '#222';
+      ctx.fillStyle = u.f.color;
       ctx.fill();
       ctx.clip();
       if (img) {
-        ctx.drawImage(img, -headR, headY - headR, headR * 2, headR * 2);
+        // Encuadra la parte superior del PNG para que siempre se vea la cara
+        const iw = img.naturalWidth || 100;
+        const ih = img.naturalHeight || 100;
+        const srcSize = Math.min(iw, ih) * 0.78;
+        ctx.drawImage(img, (iw - srcSize) / 2, 0, srcSize, srcSize, -headW / 2, headY - headH / 2, headW, headH);
       } else {
-        ctx.fillStyle = u.f.color;
-        ctx.fillRect(-headR, headY - headR, headR * 2, headR * 2);
         ctx.fillStyle = '#111';
-        ctx.font = '900 18px Segoe UI, sans-serif';
+        ctx.font = '900 20px Segoe UI, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(u.f.short, 0, headY + 6);
+        ctx.fillText(u.f.short, 0, headY + 7);
       }
       ctx.restore();
-      ctx.strokeStyle = '#f5c542';
+      ctx.strokeStyle = u.hurtTimer > 0 ? '#ff6b6b' : '#f5c542';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.ellipse(0, headY, headW / 2, headH / 2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Brazo delantero (se estira al pegar piña o lanzar el especial)
+      const isPunch = u.attackTimer > 0 && (u.attackType === 'punch' || u.attackType === 'special');
+      const elbowX = isPunch ? 58 * wScale : (isF ? 32 * wScale : 38 * wScale);
+      const elbowY = isPunch ? shoulderY + 12 : shoulderY + 46 * scaleH;
+      const handX = isPunch ? 104 * wScale : (isF ? 48 * wScale : 54 * wScale);
+      const handY = isPunch ? shoulderY + 10 : shoulderY + 26 * scaleH;
+      drawLimb(isF ? 22 * wScale : 30 * wScale, shoulderY + 14, elbowX, elbowY, isF ? 17 * wScale : 24 * wScale, isF ? skin : u.f.color);
+      drawLimb(elbowX, elbowY, handX, handY, isF ? 14 * wScale : 20 * wScale, skin);
+
+      // Puño con volumen
+      ctx.fillStyle = isPunch ? '#f5c542' : skin;
+      ctx.strokeStyle = darkOutline;
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(0, headY, headR, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.arc(handX, handY, isPunch ? 14 : (isF ? 9 : 11), 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+
+      // Efecto visual de golpe o patada
+      if (u.attackTimer > 0) {
+        ctx.save();
+        ctx.strokeStyle = u.attackType === 'special' ? '#f5c542' : u.f.accent;
+        ctx.lineWidth = u.attackType === 'special' ? 8 : 5;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.arc(isKick ? kickX : handX, isKick ? kickY : handY, u.attackType === 'kick' ? 42 : 34, -0.9, 0.9);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Escudo si está bloqueando
+      if (u.block) {
+        ctx.strokeStyle = '#5ec8f2';
+        ctx.lineWidth = 6;
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath();
+        ctx.arc(46, -135 * scaleH, 78 * scaleH, -1.1, 1.1);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
 
       ctx.restore();
     }
 
     function drawEffectsAndProjectiles() {
+      // Partículas / chispas de impacto
+      particles.forEach(pt => {
+        const a = Math.max(0, pt.life / pt.maxLife);
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
       // Ondas de choque
       effects.forEach(ef => {
         const alpha = Math.max(0, ef.life / ef.maxLife);
